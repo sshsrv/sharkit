@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 
 import httpx
 
-from sharkit import __version__
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -14,14 +14,21 @@ from sharkit.tools.base import (
 )
 
 URLHAUS_API = "https://urlhaus-api.abuse.ch/v1"
-USER_AGENT = f"sharkit/{__version__}"
+
+
+def _user_agent() -> str:
+    # Resolved on use: importing importlib.metadata for the version costs
+    # ~90ms, which ``sharkit run urlhaus_check --help`` should not pay.
+    from sharkit import __version__
+
+    return f"sharkit/{__version__}"
 
 
 class URLhausCheckTool(Tool):
     metadata = ToolMetadata(
         name="urlhaus_check",
         description="Check URLs, hosts, or tags against URLhaus threat database",
-        category="osint.recon.domain",
+        category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -42,6 +49,15 @@ class URLhausCheckTool(Tool):
                 default="url",
                 choices=["url", "host", "tag"],
             ),
+            "api_key": OptionDefinition(
+                name="api_key",
+                description=(
+                    "Abuse.ch Auth-Key for the URLhaus API (free at "
+                    "https://urlhaus.abuse.ch/api/); falls back to the "
+                    "URLHAUS_AUTH_KEY environment variable"
+                ),
+                required=False,
+            ),
         }
 
     def get_options(self) -> dict[str, OptionDefinition]:
@@ -61,8 +77,17 @@ class URLhausCheckTool(Tool):
         url = endpoints[mode]
         payload = {mode: query}
 
+        # Since 2024 every URLhaus call needs an Abuse.ch Auth-Key; without
+        # one the API answers {"error": "Unauthorized"}.
+        api_key = (context.options.get("api_key") or "").strip() or os.environ.get(
+            "URLHAUS_AUTH_KEY", ""
+        ).strip()
+        headers = {"User-Agent": _user_agent()}
+        if api_key:
+            headers["Auth-Key"] = api_key
+
         client = httpx.Client(
-            headers={"User-Agent": USER_AGENT},
+            headers=headers,
             follow_redirects=True,
             timeout=30,
         )
@@ -80,6 +105,20 @@ class URLhausCheckTool(Tool):
                 success=False,
                 error=f"Failed to parse response (status {resp.status_code})",
             )
+
+        if isinstance(data, dict) and data.get("error"):
+            api_error = str(data["error"])
+            if api_error.lower() == "unauthorized":
+                return Result(
+                    success=False,
+                    error=(
+                        "URLhaus now requires a free Abuse.ch Auth-Key "
+                        "(https://urlhaus.abuse.ch/api/): pass --api-key or set "
+                        "URLHAUS_AUTH_KEY."
+                        + ("" if api_key else " No key is configured.")
+                    ),
+                )
+            return Result(success=False, error=f"URLhaus error: {api_error}")
 
         if data.get("query_status") == "no_results":
             return Result(success=True, data={"result": "No results found."})

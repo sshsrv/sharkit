@@ -31,7 +31,7 @@ class _SharkitHistory(History):
         super().__init__()
 
     def load_history_strings(self) -> list[str]:
-        return list(reversed(self._manager.get_history()))
+        return list(reversed(self._manager.get_history(limit=1000)))
 
     def store_string(self, string: str) -> None:
         self._manager.add_command(string)
@@ -93,7 +93,6 @@ class Console:
             "tool_registry": tool_registry,
             "tool_manager": tool_manager,
             "config_manager": config_manager,
-            "http_client": None,
             "config_dir": get_config_dir(),
             "renderer": renderer,
             "history_manager": history_manager,

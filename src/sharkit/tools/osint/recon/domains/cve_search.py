@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from sharkit.network.client import HttpClient
+from sharkit.network.feeds import fetch_feed
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -12,13 +14,85 @@ from sharkit.tools.base import (
 )
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+EPSS_API = "https://api.first.org/data/v1/epss?cve="
+KEV_FEED = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+GHSA_API = "https://api.github.com/advisories?cve_id="
+
+
+def _get_json(client: HttpClient, url: str, timeout: float = 20) -> Any:
+    """Best-effort JSON GET: returns None on any failure (enrichment only)."""
+    try:
+        resp = client.get(url, timeout=timeout, strict=False)
+        if resp.status_code != 200:
+            return None
+        return json.loads(resp.content)
+    except Exception:
+        return None
+
+
+def _epss_line(client: HttpClient, cve_id: str) -> str | None:
+    data = _get_json(client, f"{EPSS_API}{cve_id}")
+    if not isinstance(data, dict):
+        return None
+    rows = data.get("data") or []
+    if not rows:
+        return None
+    row = rows[0]
+    try:
+        score = float(row.get("epss", 0.0))
+        percentile = float(row.get("percentile", 0.0))
+    except (TypeError, ValueError):
+        return None
+    return f"EPSS:        {score:.5f} (percentile {percentile:.4f})"
+
+
+def _kev_line(cve_id: str) -> str | None:
+    """CISA Known Exploited Vulnerabilities, served from a cached feed."""
+    try:
+        raw = fetch_feed(KEV_FEED, "kev.json", ttl_hours=24.0)
+        feed = json.loads(raw)
+    except Exception:
+        return None
+    for item in feed.get("vulnerabilities") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("cveID") != cve_id:
+            continue
+        added = item.get("dateAdded", "?")
+        due = item.get("dueDate", "?")
+        ransomware = item.get("knownRansomwareCampaignUse", "Unknown")
+        product = " / ".join(
+            p for p in (item.get("vendorProject"), item.get("product")) if p
+        )
+        detail = f"{product}, added {added}, patch due {due}"
+        if ransomware == "Known":
+            detail += ", ransomware use: Known"
+        return f"KEV:         YES — {detail}"
+    return "KEV:         no"
+
+
+def _ghsa_line(client: HttpClient, cve_id: str) -> str | None:
+    data = _get_json(client, f"{GHSA_API}{cve_id}")
+    if not isinstance(data, list) or not data:
+        return None
+    adv = data[0]
+    ghsa = adv.get("ghsa_id", "?")
+    cvss = adv.get("cvss") or {}
+    score = cvss.get("score")
+    severity = adv.get("severity") or cvss.get("severity") or ""
+    rating = f"{score} {severity}".strip() or "n/a"
+    summary = (adv.get("summary") or "").strip()
+    line = f"GHSA:        {ghsa} (CVSS {rating})"
+    if summary:
+        line += f" — {summary[:120]}"
+    return line
 
 
 class CVESearchTool(Tool):
     metadata = ToolMetadata(
         name="cve_search",
         description="Search CVE vulnerabilities via NIST NVD API",
-        category="osint.recon.domain",
+        category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -84,6 +158,11 @@ class CVESearchTool(Tool):
         if not vulnerabilities:
             return Result(success=True, data={"result": f"No CVEs found. Total results: {total}"})
 
+        # Enrichment (EPSS / KEV / GHSA) is per-CVE: only for a direct CVE id,
+        # never for keyword searches (that would fan out into many requests).
+        enrich = query.upper().startswith("CVE-")
+        enrich_client = HttpClient() if enrich else None
+
         lines: list[str] = [f"Found {total} CVE(s) (showing {len(vulnerabilities)}):"]
 
         for vuln in vulnerabilities:
@@ -123,6 +202,14 @@ class CVESearchTool(Tool):
             lines.append(f"Severity: {severity} (CVSS: {cvss_score})")
             lines.append(f"Published: {published}")
             lines.append(f"Last Modified: {last_modified}")
+            if enrich and enrich_client is not None:
+                for enrichment in (
+                    _epss_line(enrich_client, cve_id),
+                    _kev_line(cve_id),
+                    _ghsa_line(enrich_client, cve_id),
+                ):
+                    if enrichment:
+                        lines.append(enrichment)
             lines.append(f"Description: {description[:300]}")
 
             weaknesses = cve.get("weaknesses", [])
@@ -150,6 +237,9 @@ class CVESearchTool(Tool):
                 unique_products = list(dict.fromkeys(products))
                 if unique_products:
                     lines.append(f"Affected: {', '.join(unique_products[:5])}")
+
+        if enrich_client is not None:
+            enrich_client.close()
 
         result_text = "\n".join(lines)
         return Result(success=True, data={"result": result_text})

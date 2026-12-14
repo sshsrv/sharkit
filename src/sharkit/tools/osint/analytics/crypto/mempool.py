@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import quote
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -18,7 +19,7 @@ class MempoolTool(Tool):
     metadata = ToolMetadata(
         name="mempool",
         description="Look up Bitcoin address balance and transaction stats via mempool.space",
-        category="osint.util.crypto",
+        category="osint.analytics.crypto",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -42,7 +43,7 @@ class MempoolTool(Tool):
         if not address:
             return Result(success=False, error="Option 'address' is required.")
 
-        url = f"{MEMPOOL_API}/{address}"
+        url = f"{MEMPOOL_API}/{quote(address, safe='')}"
         with HttpClient() as client:
             try:
                 resp = client.get(url, timeout=30)
@@ -57,8 +58,8 @@ class MempoolTool(Tool):
                 error=f"Failed to parse response (status {resp.status_code})",
             )
 
-        chain = data.get("chain_stats", {})
-        mempool = data.get("mempool_stats", {})
+        chain = data.get("chain_stats") or {}
+        mempool = data.get("mempool_stats") or {}
 
         balance_sats = chain.get("balance", 0)
         funded_sum_sats = chain.get("funded_txo_sum", 0)

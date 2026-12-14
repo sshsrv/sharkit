@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import socket
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -12,6 +13,12 @@ from sharkit.tools.base import (
 )
 
 HASH_DECRYPT_API = "https://api.hash-decrypt.io/v1"
+HASH_DECRYPT_HOST = "api.hash-decrypt.io"
+SERVICE_DOWN = (
+    f"{HASH_DECRYPT_HOST} does not resolve any more: the hash-decrypt.io "
+    "service appears to be offline. No public successor API exists yet; try "
+    "circl_hashlookup or hash_lookup for known-hash lookups."
+)
 
 VALID_TYPES = ("md5", "sha1", "sha256", "sha512")
 
@@ -20,7 +27,7 @@ class HashDecryptTool(Tool):
     metadata = ToolMetadata(
         name="hash_decrypt",
         description="Look up hash decryption results via hash-decrypt.io",
-        category="osint.util.hash",
+        category="osint.analytics.hashes",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -59,6 +66,13 @@ class HashDecryptTool(Tool):
             )
 
         url = f"{HASH_DECRYPT_API}/{hash_type}/{file_hash}"
+        # Fail fast with a clear message while the service is down; this also
+        # keeps working unchanged if the domain ever comes back.
+        try:
+            socket.getaddrinfo(HASH_DECRYPT_HOST, 443)
+        except socket.gaierror:
+            return Result(success=False, error=SERVICE_DOWN)
+
         with HttpClient() as client:
             try:
                 resp = client.get(url, timeout=30)

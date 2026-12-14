@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from typing import Any
+from urllib.parse import quote
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -11,13 +13,23 @@ from sharkit.tools.base import (
     ToolMetadata,
 )
 
-BGPVIEW_API = "https://api.bgpview.io/ip"
+# bgpview.io shut down (the domain no longer resolves); RIPEstat is the
+# public, keyless replacement.
+RIPESTAT = "https://stat.ripe.net/data"
+
+
+def get_json(client: HttpClient, path: str, params: str) -> dict[str, Any]:
+    resp = client.get(f"{RIPESTAT}/{path}/data.json?{params}", timeout=30)
+    data: Any = json.loads(resp.content)
+    if not isinstance(data, dict):
+        raise ValueError(f"unexpected payload from {path}")
+    return data
 
 
 class BGPv6Tool(Tool):
     metadata = ToolMetadata(
         name="bgpv6",
-        description="Look up BGP origin ASN, prefixes and network info for an IP via bgpview.io",
+        description="Look up the BGP origin ASN, prefix and holder for an IP via RIPEstat",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",
@@ -38,57 +50,66 @@ class BGPv6Tool(Tool):
         return self._options
 
     def execute(self, context: ExecutionContext) -> Result:
-        ip = context.options.get("ip") or ""
+        ip = (context.options.get("ip") or "").strip()
         if not ip:
             return Result(success=False, error="Option 'ip' is required.")
 
-        url = f"{BGPVIEW_API}/{ip}"
+        lines = [f"BGP info for {ip}:"]
+        asn: str | None = None
 
         with HttpClient() as client:
             try:
-                resp = client.get(url, timeout=30)
+                info = get_json(client, "network-info", f"resource={ip}")
             except Exception as exc:
                 return Result(success=False, error=f"Request failed: {exc}")
 
-        try:
-            data = json.loads(resp.content)
-        except Exception:
-            return Result(
-                success=False,
-                error=f"Failed to parse response (status {resp.status_code})",
-            )
+            if info.get("status") != "ok":
+                message = "; ".join(info.get("messages") or ["unknown error"])
+                return Result(success=False, error=f"API error: {message}")
 
-        if data.get("status") != "ok":
-            msg = data.get("error", {}).get("message", "Unknown error")
-            return Result(success=False, error=f"API error: {msg}")
+            data = info.get("data") or {}
+            asns = [str(a) for a in data.get("asns") or []]
+            prefix = data.get("prefix")
 
-        ip_data = data.get("data", {})
-        asns = ip_data.get("asns", [])
-        prefixes = ip_data.get("prefixes", [])
+            if asns:
+                asn = asns[0]
+                lines.append(f"  ASN: AS{asn}")
+                if len(asns) > 1:
+                    lines.append(f"  Origin ASNs: {', '.join(f'AS{a}' for a in asns)}")
+            else:
+                lines.append("  ASN: not announced")
+            lines.append(f"  Prefix: {prefix or 'unknown'}")
 
-        lines: list[str] = []
-        lines.append(f"BGP info for {ip}:")
+            if asn is not None:
+                try:
+                    overview = get_json(client, "as-overview", f"resource=AS{asn}")
+                    holder = (overview.get("data") or {}).get("holder")
+                    if holder:
+                        lines.append(f"  Holder: {holder}")
+                except Exception:
+                    pass  # holder is a nice-to-have
 
-        if asns:
-            first = asns[0]
-            asn = first.get("asn", "?")
-            name = first.get("name", "?")
-            country = first.get("country_code", "?")
-            lines.append(f"  ASN: AS{asn} ({name})")
-            lines.append(f"  Country: {country}")
-        else:
-            lines.append("  ASN: not found")
-
-        if prefixes:
-            prefix_strs = [f"{p.get('prefix', '?')}" for p in prefixes]
-            lines.append(f"  Prefixes: {', '.join(prefix_strs)}")
-        else:
-            lines.append("  Prefixes: none")
-
-        if asns:
-            description = asns[0].get("description", "")
-            if description:
-                lines.append(f"  Name: {description}")
+            if asn is not None and prefix:
+                # RPKI origin validation for the announced prefix: does a
+                # ROA authorize this ASN to announce it?
+                try:
+                    rpki = get_json(
+                        client,
+                        "rpki-validation",
+                        f"resource=AS{asn}&prefix={quote(str(prefix), safe='')}",
+                    )
+                    rpki_status = str((rpki.get("data") or {}).get("status") or "")
+                    if rpki_status:
+                        roa_count = len(
+                            (rpki.get("data") or {}).get("validating_roas") or []
+                        )
+                        detail = f" ({roa_count} ROA(s))" if roa_count else ""
+                        lines.append(f"  RPKI:      {rpki_status}{detail}")
+                except Exception:
+                    pass  # RPKI status is a nice-to-have
 
         result_text = "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={"result": result_text, "asn": asn or "", "prefix": str(prefix or "")},
+        )

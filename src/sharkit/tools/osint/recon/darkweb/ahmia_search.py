@@ -18,7 +18,7 @@ class AhmiaSearchTool(Tool):
     metadata = ToolMetadata(
         name="ahmia_search",
         description="Search for .onion hidden services on the Ahmia search engine",
-        category="osint.humint.darkweb",
+        category="osint.recon.darkweb",
         author="sharkit",
         version="0.1.0",
         safety="safe",

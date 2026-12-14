@@ -21,20 +21,6 @@ class ToolNotFoundError(ToolError):
         self.tool_name = name
 
 
-class ToolExecutionError(ToolError):
-    def __init__(self, tool_name: str, reason: str) -> None:
-        super().__init__(f'Tool "{tool_name}" execution failed: {reason}')
-        self.tool_name = tool_name
-        self.reason = reason
-
-
-class ToolLoadError(ToolError):
-    def __init__(self, tool_path: str, reason: str) -> None:
-        super().__init__(f'Failed to load tool from "{tool_path}": {reason}')
-        self.tool_path = tool_path
-        self.reason = reason
-
-
 class CommandError(SharkitError):
     pass
 
@@ -46,12 +32,4 @@ class CommandNotFoundError(CommandError):
 
 
 class NetworkError(SharkitError):
-    pass
-
-
-class ProviderError(SharkitError):
-    pass
-
-
-class PlatformError(SharkitError):
     pass

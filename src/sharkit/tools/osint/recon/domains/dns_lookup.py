@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -10,6 +11,7 @@ from sharkit.tools.base import (
     Result,
     Tool,
     ToolMetadata,
+    parse_bool,
 )
 
 DNS_TYPES = ("ALL", "A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA", "SRV", "CAA")
@@ -49,17 +51,21 @@ DNS_RCODE_NAMES = {
 # Types to query when ALL is requested (for Cloudflare workaround)
 ALL_TYPES = ["A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA", "SRV", "CAA"]
 
+# All four speak the standard JSON API (dns.google style). Cloudflare and
+# the Asian resolvers do not support type=ANY, Google does.
 PROVIDERS = {
     "cloudflare": "https://cloudflare-dns.com/dns-query",
     "google": "https://dns.google/resolve",
+    "alidns": "https://dns.alidns.com/resolve",
+    "dohpub": "https://doh.pub/dns-query",
 }
 
 
 class DNSLookupTool(Tool):
     metadata = ToolMetadata(
         name="dns_lookup",
-        description="DNS record lookup via Cloudflare or Google DNS-over-HTTPS",
-        category="osint.recon.dns",
+        description="DNS record lookup via public DNS-over-HTTPS resolvers, with propagation check",
+        category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -87,6 +93,16 @@ class DNSLookupTool(Tool):
                 default="cloudflare",
                 choices=list(PROVIDERS),
             ),
+            "propagation": OptionDefinition(
+                name="propagation",
+                description=(
+                    "Compare answers across all resolvers (uses type A when "
+                    "--type is ALL) and report consensus and DNSSEC AD flags"
+                ),
+                required=False,
+                default="false",
+                type="bool",
+            ),
         }
 
     def get_options(self) -> dict[str, OptionDefinition]:
@@ -96,12 +112,103 @@ class DNSLookupTool(Tool):
         self, client: HttpClient, base_url: str, domain: str, rtype: str
     ) -> tuple[int, list[dict[str, Any]]]:
         """Query DNS and return (status, answers)."""
-        url = f"{base_url}?name={domain}&type={rtype}"
+        url = f"{base_url}?name={quote(domain, safe='.')}&type={quote(rtype, safe='')}"
         resp = client.get(url, timeout=30)
         data: dict[str, Any] = json.loads(resp.content)
         status = int(data.get("Status", 0))
         answers: list[dict[str, Any]] = data.get("Answer") or []
         return status, answers
+
+    def _query_one(
+        self, base_url: str, domain: str, rtype: str
+    ) -> tuple[list[str], bool, str]:
+        """Propagation query: (answer values, DNSSEC AD flag, error)."""
+        url = f"{base_url}?name={quote(domain, safe='.')}&type={quote(rtype, safe='')}"
+        try:
+            with HttpClient(headers={"Accept": "application/dns-json"}) as client:
+                resp = client.get(url, timeout=15, strict=False)
+        except Exception as exc:
+            return [], False, str(exc)
+        if resp.status_code != 200:
+            return [], False, f"HTTP {resp.status_code}"
+        try:
+            data: dict[str, Any] = json.loads(resp.content)
+        except Exception:
+            return [], False, "non-JSON response"
+        answers = data.get("Answer") or []
+        values = sorted(
+            str(a.get("data", "")) for a in answers if isinstance(a, dict)
+        )
+        return values, bool(data.get("AD", False)), ""
+
+    def _propagation(self, domain: str, record_type: str) -> Result:
+        rtype = "A" if record_type == "ALL" else record_type
+        rows: list[tuple[str, list[str], bool, str]] = []
+        for name, base_url in PROVIDERS.items():
+            values, ad, error = self._query_one(base_url, domain, rtype)
+            rows.append((name, values, ad, error))
+
+        lines = [
+            f"DNS propagation for {domain} ({rtype}) across {len(rows)} resolvers:",
+            "",
+        ]
+        distinct: list[frozenset[str]] = []
+        answered = 0
+        dnssec_validated: list[str] = []
+        for name, values, ad, error in rows:
+            if error:
+                lines.append(f"  {name:<11}: error ({error})")
+                continue
+            answered += 1
+            answer = ", ".join(values) if values else "(no answers)"
+            flag = "AD=yes, DNSSEC validated" if ad else "AD=no"
+            lines.append(f"  {name:<11}: {answer}   [{flag}]")
+            if ad:
+                dnssec_validated.append(name)
+            if values:
+                key = frozenset(values)
+                if key not in distinct:
+                    distinct.append(key)
+
+        if answered == 0:
+            return Result(
+                success=True,
+                data={
+                    "result": f"Every resolver failed for {domain} ({rtype}).",
+                    "consensus": False,
+                },
+            )
+
+        lines.append("")
+        if len(distinct) <= 1 and answered == len(rows):
+            lines.append(
+                f"Consensus: identical answers from all {answered} resolvers."
+            )
+            consensus = True
+        elif len(distinct) <= 1:
+            lines.append(
+                f"Consensus: identical answers from {answered}/{len(rows)} "
+                "resolvers (the rest failed)."
+            )
+            consensus = True
+        else:
+            lines.append(
+                f"Divergence: {len(distinct)} different answer sets across "
+                f"{answered} resolvers — possible propagation lag, split-horizon "
+                "DNS or poisoning."
+            )
+            consensus = False
+        if dnssec_validated:
+            lines.append(
+                f"DNSSEC: validated by {', '.join(dnssec_validated)}."
+            )
+        else:
+            lines.append("DNSSEC: no resolver reported a validated (AD) answer.")
+
+        return Result(
+            success=True,
+            data={"result": "\n".join(lines), "consensus": consensus},
+        )
 
     def execute(self, context: ExecutionContext) -> Result:
         domain = context.options.get("domain") or ""
@@ -112,15 +219,19 @@ class DNSLookupTool(Tool):
         provider = context.options.get("provider") or "cloudflare"
         base_url = PROVIDERS.get(provider, PROVIDERS["cloudflare"])
 
-        headers = {"Accept": "application/dns-json"} if provider == "cloudflare" else None
+        if parse_bool(context.options.get("propagation")):
+            return self._propagation(domain, record_type)
+
+        headers = {"Accept": "application/dns-json"}
         client = HttpClient(headers=headers)
 
         try:
             all_answers: list[dict[str, Any]] = []
             worst_status = 0
 
-            if record_type == "ALL" and provider == "cloudflare":
-                # Cloudflare doesn't support type=ANY (255) — query each type
+            if record_type == "ALL" and provider != "google":
+                # Only Google's endpoint supports type=ANY (255) — the rest
+                # need one query per type.
                 for t in ALL_TYPES:
                     status, answers = self._query(client, base_url, domain, t)
                     if status != 0 and worst_status == 0:
@@ -145,12 +256,12 @@ class DNSLookupTool(Tool):
         if worst_status != 0:
             rcode_name = DNS_RCODE_NAMES.get(worst_status, f"UNKNOWN({worst_status})")
             if not all_answers:
-                    msg = f"DNS query returned {rcode_name}"
-                    msg += f" (status {worst_status}) for {domain}."
-                    return Result(
-                        success=True,
-                        data={"result": msg},
-                    )
+                msg = f"DNS query returned {rcode_name}"
+                msg += f" (status {worst_status}) for {domain}."
+                return Result(
+                    success=True,
+                    data={"result": msg},
+                )
 
         if not all_answers:
             return Result(

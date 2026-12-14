@@ -43,7 +43,7 @@ class CompletionEngine:
         if text_lower.startswith("show "):
             prefix = text_lower[5:]
             return sorted(
-                s for s in ("all", "osint", "humint", "geoint", "options")
+                s for s in ("all", "osint", "humint", "geoint", "system", "options")
                 if s.startswith(prefix)
             )
 

@@ -61,6 +61,22 @@ def test_renderer_table(capsys):
     assert "┤" in captured.out
 
 
+def test_support_creator_builds_links_without_git_suffix(capsys):
+    renderer = Renderer()
+    renderer.support_creator("author", "tool", "https://github.com/o/r.git")
+    out = capsys.readouterr().out
+    assert "https://github.com/o/r/issues" in out
+    assert ".git/issues" not in out
+
+
+def test_support_creator_without_url_does_not_print_none(capsys):
+    renderer = Renderer()
+    renderer.support_creator("author", "tool", None)
+    out = capsys.readouterr().out
+    assert "None" not in out
+    assert "PyPI or GitHub" in out
+
+
 def test_theme_colors_exist():
     assert PINK is not None
     assert WHITE is not None

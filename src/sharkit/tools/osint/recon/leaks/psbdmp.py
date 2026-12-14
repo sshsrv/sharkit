@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import socket
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -11,12 +12,19 @@ from sharkit.tools.base import (
     ToolMetadata,
 )
 
+PSBDMP_HOST = "psbdmp.ws"
+SERVICE_DOWN = (
+    f"{PSBDMP_HOST} does not resolve any more: the Pastebin DMP service appears "
+    "to be offline. No public successor API exists yet; try leak_check or "
+    "xposed_or_not for breach data."
+)
+
 
 class PSBDMPTool(Tool):
     metadata = ToolMetadata(
         name="psbdmp",
         description="Search for pastes containing a query on Pastebin DMP",
-        category="osint.humint.pastes",
+        category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -40,7 +48,14 @@ class PSBDMPTool(Tool):
         if not query:
             return Result(success=False, error="Option 'query' is required.")
 
-        url = f"https://psbdmp.ws/api/v3/search/{query}"
+        # Fail fast with a clear message while the service is down; this also
+        # keeps working unchanged if the domain ever comes back.
+        try:
+            socket.getaddrinfo(PSBDMP_HOST, 443)
+        except socket.gaierror:
+            return Result(success=False, error=SERVICE_DOWN)
+
+        url = f"https://{PSBDMP_HOST}/api/v3/search/{query}"
         with HttpClient() as client:
             try:
                 resp = client.get(url, timeout=30)

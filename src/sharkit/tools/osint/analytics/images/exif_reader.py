@@ -68,7 +68,7 @@ class EXIFReaderTool(Tool):
     metadata = ToolMetadata(
         name="exif_reader",
         description="Read EXIF metadata from local image files",
-        category="osint.util.image",
+        category="osint.analytics.images",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -85,7 +85,7 @@ class EXIFReaderTool(Tool):
             "section": OptionDefinition(
                 name="section",
                 description="EXIF section to extract",
-                required=True,
+                required=False,
                 default="all",
                 choices=list(VALID_SECTIONS),
             ),
@@ -100,7 +100,7 @@ class EXIFReaderTool(Tool):
         except ImportError:
             return Result(
                 success=False,
-                error="exifread not installed. Run: pip install exifread",
+                error="exifread not installed. Run: pip install 'sharkit[exif]'",
             )
 
         file_path = context.options.get("file") or ""

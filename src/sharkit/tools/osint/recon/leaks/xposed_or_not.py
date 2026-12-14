@@ -11,12 +11,15 @@ from sharkit.tools.base import (
     ToolMetadata,
 )
 
+# The API can return hundreds of breaches; keep the report readable.
+MAX_SHOWN = 15
+
 
 class XposedOrNotTool(Tool):
     metadata = ToolMetadata(
         name="xposed_or_not",
         description="Check if an email has been exposed in known data breaches via XposedOrNot",
-        category="osint.humint.leaks",
+        category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -53,28 +56,40 @@ class XposedOrNotTool(Tool):
             return Result(success=False, error="Invalid JSON response from API.")
 
         status = data.get("status")
-        if status == "not_found":
+        # The API answers "not_found" for an address it has never seen.
+        breaches = data.get("breach_details") or []
+        if status == "not_found" or not breaches:
             result_text = f"Email: {email}\nNo breaches found for this email."
-            return Result(success=True, data={"result": result_text})
-
-        breaches = data.get("breaches_details", [])
+            return Result(success=True, data={"result": result_text, "breaches": 0})
 
         lines: list[str] = []
         lines.append(f"Email: {email}")
         lines.append(f"Breaches found: {len(breaches)}")
 
-        if breaches:
-            lines.append("\n--- Breaches ---")
-            for breach in breaches:
-                name = breach.get("breach", "Unknown")
-                date = breach.get("xposed_date", "Unknown")
-                records = breach.get("xposed_records", "Unknown")
-                data_classes = breach.get("data_classes", [])
-                date_display = date if date else "Unknown date"
-                records_display = records if records else "Unknown"
-                lines.append(f"  [{date_display}] {name} ({records_display} records)")
-                if data_classes:
-                    lines.append(f"    Data exposed: {', '.join(data_classes)}")
+        # Biggest leaks first, only the first few: the list can be hundreds long.
+        top = sorted(breaches, key=lambda b: b.get("records_exposed") or 0, reverse=True)
+        shown = top[:MAX_SHOWN]
+        lines.append(f"\n--- Top {len(shown)} by records exposed ---")
+        for breach in shown:
+            name = breach.get("name") or "Unknown"
+            company = breach.get("company") or {}
+            company_name = company.get("name") if isinstance(company, dict) else None
+            date = breach.get("breach_date") or "Unknown date"
+            records = breach.get("records_exposed")
+            label = f"{name} ({company_name})" if company_name else name
+            if isinstance(records, int):
+                records_display = f"{records:,} records"
+            else:
+                records_display = "unknown records"
+            lines.append(f"  [{date}] {label} - {records_display}")
+            industry = company.get("industry") if isinstance(company, dict) else None
+            if industry:
+                lines.append(f"    Industry: {industry}")
+        if len(breaches) > len(shown):
+            lines.append(f"  ... and {len(breaches) - len(shown)} more")
 
         result_text = "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={"result": result_text, "breaches": len(breaches)},
+        )

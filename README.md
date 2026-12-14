@@ -16,13 +16,190 @@
 #
 
 ### Features
-- A terminal framework for OSINT / HUMINT / GEOINT work.
+- A terminal framework for OSINT / HUMINT / GEOINT work, plus a `system` domain for framework self-management.
 - Tools expose a `run` method, options, and metadata; the shell loads them as you need them.
-- 15 built-in commands: `use`, `run`, `set`, `search`, `history`, `clear`, `exit`, and a few more.
+- 18 built-in commands: `use`, `run`, `set`, `search`, `history`, `clear`, `exit`, and a few more.
 - Tools are discovered automatically from `src/sharkit/tools/`.
+- One-shot mode: `sharkit run <tool> --option value` runs a tool and exits, with `--json` for scripts and CI.
+- MCP server: `sharkit mcp` exposes every tool to MCP clients (opencode, and any agent you point at it).
+- External tools install on demand: `tool_install` drives a closed catalog of curated specs (clone + venv, install the checkout itself, or fetch a prebuilt release — no arbitrary shell).
 - `sharkit --version` shows the exact build you have, dev pre-releases included.
+- Shell completion for bash, zsh and fish, covering tool names, flags and option values.
 - State lives in `~/.config/sharkit` and runs fine on Termux / Android.
 - To wipe it completely: `uv tool uninstall sharkit` and `rm -rf ~/.config/sharkit`.
+#
+
+### One-shot usage
+Run a single tool without opening the shell. Exit codes are script-friendly (`0` ok, `1` tool failed, `2` usage error).
+
+```bash
+sharkit run                                  # list every tool
+sharkit run ip_info --help                   # options for one tool, auto-generated
+sharkit run ip_info --ip 1.1.1.1             # run it and exit
+sharkit run dns_lookup --domain example.com --type MX --json
+```
+
+- Tools can be referenced by short name (`ip_info`), full path, `-`/`_`-insensitive spelling, or any unique substring.
+- `--json` prints `{tool, success, data, error}` on stdout; for tools with their own `json` option use `--json=true`.
+- Shell completion for bash, zsh and fish: see [Shell completion](#shell-completion).
+#
+
+### MCP server for AI agents
+sharkit keeps **no AI inside**: it exposes its tools over the Model Context Protocol so any MCP client can drive them.
+
+```bash
+pip install "sharkit[mcp]"   # pulls the official 'mcp' package
+sharkit mcp                  # serve on stdio
+```
+
+Example for opencode (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "sharkit": { "type": "local", "command": ["sharkit", "mcp"] }
+    }
+  }
+}
+```
+
+Every tool call returns JSON with `success`, `data` and `error`. Options and defaults come from each tool's metadata, so nothing has to be kept in sync by hand.
+
+When a call needs an external tool that is not installed, the error tells the agent exactly what to do: `tool_install --action install --name <tool>` (closed catalog of curated specs, no arbitrary shell).
+#
+
+### Reference tools for identifiers
+Thirteen offline/networked tools decode the identifiers you start an investigation with. They return `result` (human readable), plus `valid` or the extracted fields, and `--json` gives you everything as JSON.
+
+```bash
+sharkit run dni_check    --document 12.345.678-Z          # DNI / NIE / CIF: control letter
+sharkit run plate_es     --plate "2500 GGT"                # Spanish plate: national/special/diplomatic/provincial
+sharkit run plate_eu     --plate "E 2500 GGT"              # EU plate: country from strip code + shape
+sharkit run iban_check   --iban "ES91 2100 0418 4502 0005 1332"  # MOD-97, CCC, entity name and BIC
+sharkit run phone_es     --number "+34 612 345 678"        # mobile / landline province / premium rate
+sharkit run postal_es    --postal_code 28013               # province, region, capital zone
+sharkit run vin_check    --vin 1M8GDM9A4XP000561           # VIN: check digit, WMI, model year
+sharkit run imei_check   --imei 356938035643809            # IMEI: Luhn check, TAC + serial
+sharkit run isbn_check   --isbn 978-84-376-0494-7          # ISBN-10/13 + EAN-13, converts between them
+sharkit run email_validate --email user@example.com        # syntax, disposable/role flags, MX
+sharkit run cidr_calc    --cidr 192.168.1.53/24 --split 4  # netmask, hosts, class, subnets
+sharkit run ip_rdap      --target 8.8.8.8                  # RDAP: IP, domain or ASN (AS15169)
+sharkit run ip_ptr       --ip 8.8.8.8                      # reverse DNS with FCrDNS confirmation
+```
+
+- The document, plate, IBAN, phone, postcode, VIN, IMEI and ISBN tools are **pure offline checks** (structure and checksums only): no registry is queried, so they never need credentials. Every checksum algorithm was verified against `python-stdnum`, and the VIN check digit against the NHTSA vPIC decoder. `vin_check --decode` goes one step further and asks NHTSA's public vPIC API for make, model and year (best coverage for North American VINs).
+- `email_validate` looks up MX records live (Google DNS-over-HTTPS); `--mx=false` keeps it fully offline. `ip_rdap` / `ip_ptr` only use public, unauthenticated endpoints (rdap.org, Google DNS-over-HTTPS).
+- In Spain, everything these tools *derive* is public. What is **not** reachable without a digital certificate / Cl@ve is holder data itself: the DGT vehicle register, the DNI holder register, census/tax data (AEAT) and Cl@ve-protected administration services. sharkit deliberately does not wrap those.
+#
+
+### Text, emails, archives and geo
+Tools for reading content you already have and for public web / geo sources.
+
+```bash
+sharkit run extract_entities --text "mail admin@evil.example CVE-2024-12345 ..."  # emails, IPs, phones, CVEs, hashes, IBAN...
+sharkit run email_headers --file message.eml          # Received chain, SPF/DKIM/DMARC, spoofing signals
+sharkit run wayback_content --url example.com         # latest Wayback snapshot as readable text
+sharkit run crtsh --domain example.com                # subdomains from Certificate Transparency (crt.sh)
+sharkit run phone_intl --number "+34 612 345 678"     # international phone parse from offline ITU data
+sharkit run geo_calc --action haversine --lat 40.4168 --lon -3.7038 --lat2 41.3851 --lon2 2.1734
+sharkit run geo_reverse --lat 40.4168 --lon -3.7038   # reverse geocode (OSM Nominatim)
+sharkit run geo_nearby --lat 40.4189 --lon -3.7038 --radius 300   # POIs around a point (OSM Overpass)
+```
+
+- `extract_entities`, `email_headers`, `phone_intl` and `geo_calc` run fully offline: the phone table is generated from ITU numbering metadata (Google's `phonenumbers` data) and validated against that library in the test suite; the UTM conversions were checked against the `utm` library.
+- `geo_calc` covers haversine distance, bearing, destination, midpoint, bounding box and WGS84 UTM (with the Norway/Svalbard zone exceptions).
+- `geo_reverse` / `geo_nearby` only use public OpenStreetMap endpoints with rate limiting and retry/backoff; `wayback_content` reads web.archive.org; `crtsh` alternates GET/POST against crt.sh because its JSON endpoint is intermittently broken (and falls back to Cert Spotter when it stays down, `--source` picks the log).
+#
+
+### Threat intel, usernames and screening
+Keyless sources for the second half of an investigation: what has already been seen, where else the name appears, and whether it is on a public sanctions list.
+
+```bash
+sharkit run urlscan_search --query example.com      # past scans + screenshots (urlscan.io)
+sharkit run greynoise_check --ip 185.220.101.1      # is this IP a known scanner? (GreyNoise)
+sharkit run ioc_check --value "bad.example"         # IOC match over 365d of feeds (TweetFeed, CC0)
+sharkit run phish_check --url "http://paypa1.example/login"   # OpenPhish community feed
+sharkit run reverse_ip --ip 93.184.216.34           # hostnames behind an IPv4 (HackerTarget)
+sharkit run username_check --username john1990      # 600+ sites, no install (WhatsMyName)
+sharkit run mac_lookup --mac 00:1A:2B:3C:4D:5E     # vendor from the IEEE OUI registry
+sharkit run jwt_decode --token eyJhbGciOi...        # decode header/payload offline
+sharkit run sanction_check --name "Vladimir Putin"  # OFAC SDN + UN consolidated lists
+```
+
+- `username_check` needs no external tool (unlike `sherlock`/`maigret`, which install on demand): it downloads the WhatsMyName dataset once, caches it for a week and probes 10 sites in parallel. Sites answer `exists` / `missing` / `blocked` (bot protection) / inconclusive — a soft-404 that returns HTTP 200 without the site's marker is reported as inconclusive, never as a hit.
+- `sanction_check` downloads the OFAC SDN (US Treasury) and UN Security Council lists and matches **locally**: accents, word order and a.k.a. aliases are normalized in-process, so the name you screen never leaves your machine. Similarity matches are candidates only and the output says so.
+- `mac_lookup`, `phish_check` and `username_check` cache their feeds under `~/.config/sharkit/cache` (30 days / 6 hours / 7 days); `--refresh` forces a re-download. All sources are public, unauthenticated endpoints.
+- `jwt_decode` never touches the network and never verifies signatures: it shows what the token claims, flags `alg: none` and expired `exp`, and says plainly that the signature was not checked.
+
+Existing tools picked up new keyless sources too: `cve_search` adds EPSS exploitation probability, CISA's KEV catalogue and GitHub Advisories for CVE ids; `email_security` adds MTA-STS, TLS-RPT and BIMI; `dns_lookup --propagation` compares four DoH resolvers and reports consensus plus DNSSEC AD flags; `bgpv6` reports RPKI origin validation; `ip_info` / `ip_geolocate` fall back to ipwho.is over HTTPS when the primary source fails; `crtsh` falls back to Cert Spotter.
+#
+### External tools installed on demand
+Fourteen heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `update` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell.
+
+```bash
+sharkit run tool_install --action list                 # 14 tools, install state per tool
+sharkit run tool_install --action install --name maigret
+```
+
+| Tool | What it does |
+| --- | --- |
+| `sherlock`, `maigret`, `socialscan`, `social-analyzer`, `socid-extractor` | username / profile sweeps across social networks |
+| `holehe`, `mailaccess`, `theharvester` | email and domain harvesting |
+| `phoneinfoga` | phone number reconnaissance |
+| `blackbird` | multi-source username + email aggregation |
+| `pyahmia`, `scweet` | dark web and X/Twitter gathering |
+| `truthcheck`, `verifact` | claim and URL fact-checking |
+
+Notes from running them end to end:
+
+- Install recipes are curated per project: `theHarvester` is installed from its checkout because PyPI serves an empty stub, and `phoneinfoga` is fetched as a prebuilt GitHub release because PyPI serves a squatted package and the real tool is written in Go. Both `update` actions know how to refresh those two.
+- `scweet` cannot scrape X without an `--auth_token` cookie from the operator's own account (the `auth_token` option); every other tool here runs keyless.
+- `social-analyzer` checks 900+ sites and prints its JSON only at the end, so give it a few minutes; `blackbird` and `holehe` finish in seconds.
+- Some upstream services rate-limit aggressively (`socialscan`, `theHarvester` sources). A rate-limit message from the external tool is not a sharkit failure.
+#
+### Optional API keys
+Three tools have free tiers that work without a key but hit rate limits or require one. Pass the key as an option (`--api-key` / `--token`) or set the environment variable:
+
+```bash
+export URLHAUS_AUTH_KEY=...    # urlhaus_check: Abuse.ch now rejects keyless calls (401)
+export EMAILREP_API_KEY=...    # email_reputation: keyless tier is ~100 requests/day
+export IPINFO_TOKEN=...        # ip_info: raises the free rate limit
+```
+
+- Keys are only read when the tool runs; nothing is stored or logged.
+- Everything else in the catalog works keyless against public endpoints.
+
+#
+
+### Shell completion
+
+
+TAB completes tool names, flags and option values in bash, zsh and fish. Load the script from your shell's rc file:
+
+```bash
+# bash (~/.bashrc)
+eval "$(sharkit run --completions bash)"
+
+# zsh (~/.zshrc)
+eval "$(sharkit run --completions zsh)"
+
+# fish (~/.config/fish/config.fish)
+sharkit run --completions fish | source
+```
+
+What each position completes:
+
+```bash
+sharkit <TAB>                       # run, mcp, --help, --version
+sharkit run <TAB>                   # every tool name
+sharkit run --completions <TAB>     # bash, zsh, fish
+sharkit run dns_lookup --<TAB>      # that tool's flags (--domain, --type, --json, ...)
+sharkit run dns_lookup --type <TAB> # the declared choices (ALL, A, MX, ...)
+sharkit run base64_tool --mode=     # encode=, decode=
+```
+
+Free-form options (an IP, a domain) deliberately suggest nothing, and an unknown tool completes to nothing instead of erroring: completion never writes to stderr.
 #
 
 ### sharkit management on Linux using uv (RECOMMENDED)

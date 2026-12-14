@@ -10,19 +10,8 @@ from sharkit import __version__
 from sharkit.commands.base import Command, CommandContext
 from sharkit.exceptions import CommandNotFoundError
 from sharkit.output.theme import BLUE, BOLD, GREEN, PINK, RED, RESET
-from sharkit.tools.base import Tool
-
-_TRUE_VALUES = ("yes", "true", "enabled", "1", "on")
-_FALSE_VALUES = ("no", "false", "disabled", "0", "off")
-
-
-def _normalize_bool(value: str) -> str:
-    lowered = value.strip().lower()
-    if lowered in _TRUE_VALUES:
-        return "true"
-    if lowered in _FALSE_VALUES:
-        return "false"
-    return value
+from sharkit.tools._external import missing_tool_error
+from sharkit.tools.base import Tool, parse_bool
 
 
 def _make_progress_callback(
@@ -206,7 +195,7 @@ class UseCommand(Command):
             display = tool_registry.format_display(path) if tool_registry else name
             if tool_manager is not None and not tool_manager.is_installed(name):
                 if not self._prompt_install(name):
-                    self._log(context, f'Tool "{name}" is not installed. Run: install {name}')
+                    self._log(context, missing_tool_error(name))
                     return None
                 renderer = context.session.get("renderer")
                 first_progress = [True]
@@ -224,10 +213,22 @@ class UseCommand(Command):
             renderer = context.session.get("renderer")
             if renderer is not None:
                 install_spec = tool_cls.metadata.install
+                support_url = install_spec.git_url
+                if support_url is None:
+                    support_url = next(
+                        (
+                            arg[4:]
+                            for arg in install_spec.pip_args
+                            if arg.startswith("git+")
+                        ),
+                        None,
+                    )
+                if support_url is None and install_spec.release_url:
+                    support_url = install_spec.release_url.split("/releases/", 1)[0]
                 renderer.support_creator(
                     tool_cls.metadata.author,
                     tool_cls.metadata.name,
-                    install_spec.git_url,
+                    support_url,
                 )
         return None
 
@@ -286,7 +287,7 @@ class ShowCommand(Command):
     name = "show"
     aliases = []
     description = "Show tools or tool options"
-    usage = "show <all|osint|humint|geoint|options> [tool]"
+    usage = "show <all|osint|humint|geoint|system|options> [tool]"
 
     def execute(self, context: CommandContext, args: list[str]) -> str | None:
         if not args:
@@ -297,7 +298,7 @@ class ShowCommand(Command):
             return self._show_options(context, args[1] if len(args) > 1 else None)
         if args[0] == "all":
             return self._show_tools(context, None)
-        if args[0] in ("osint", "humint", "geoint"):
+        if args[0] in ("osint", "humint", "geoint", "system"):
             return self._show_tools(context, args[0])
         return f"Unknown show subcommand: {args[0]}\nUsage: {self.usage}"
 
@@ -416,10 +417,22 @@ class SetCommand(Command):
                 return f'Option "{key}" not found.\nAvailable options: {available}'
             option = options[key]
             raw = " ".join(args[1:])
-            if not raw and option.required:
-                return f'Option "{key}" requires a value.'
-            if option.type == "bool":
-                value = _normalize_bool(raw)
+            if not raw:
+                if option.required:
+                    return f'Option "{key}" requires a value.'
+                # An empty value means "unset": fall back to the declared
+                # default instead of forwarding an empty string to the tool.
+                tool_instance.set_option(key, None)
+                value = option.default if option.default is not None else "not set"
+            elif option.type == "bool":
+                try:
+                    value = "true" if parse_bool(raw) else "false"
+                except ValueError:
+                    return (
+                        f'Invalid value for "{key}": {raw}\n'
+                        "Use yes/no, true/false, 1/0 or on/off."
+                    )
+                tool_instance.set_option(key, value)
             elif option.choices:
                 if raw not in option.choices:
                     return (
@@ -427,9 +440,10 @@ class SetCommand(Command):
                         f'Allowed: {", ".join(option.choices)}'
                     )
                 value = raw
+                tool_instance.set_option(key, value)
             else:
                 value = raw
-            tool_instance.set_option(key, value)
+                tool_instance.set_option(key, value)
             renderer = context.session.get("renderer")
             if renderer is not None:
                 tool_registry = context.session.get("tool_registry")
@@ -471,7 +485,9 @@ class UnsetCommand(Command):
             if key not in options:
                 available = ", ".join(options.keys())
                 return f'Option "{key}" not found.\nAvailable options: {available}'
-            tool_instance.set_option(key, options[key].default or "")
+            # None clears the explicit value; get_options() then shows (and
+            # RunCommand applies) the declared default.
+            tool_instance.set_option(key, None)
             return f"Unset {key}."
         except Exception as e:
             return f"Failed to unset option: {e}"
@@ -496,10 +512,16 @@ class RunCommand(Command):
             return "Tool registry not available."
         try:
             options = tool_instance.get_options()
-            option_values = {
-                k: v.value if v.value is not None else (v.default if v.default is not None else "")
-                for k, v in options.items()
-            }
+            # Only options the user set (or that declare a default) are passed
+            # through. Unset/blank options are omitted so tools see None
+            # (parse_bool treats that as False) instead of an empty string, and
+            # the declared default can take over.
+            option_values: dict[str, str] = {}
+            for key, definition in options.items():
+                if definition.value is not None and definition.value.strip():
+                    option_values[key] = definition.value
+                elif definition.default is not None:
+                    option_values[key] = definition.default
             config_dir = context.session.get("config_dir") or Path("/tmp")
             from sharkit.tools.base import ExecutionContext
 
@@ -634,7 +656,7 @@ class HistoryCommand(Command):
             limit = len(all_entries)
         if limit < 0:
             limit = 0
-        shown = all_entries[-limit:] if limit else all_entries
+        shown = all_entries[-limit:] if limit else []
         if not shown:
             return "No command history."
         start = len(all_entries) - len(shown) + 1

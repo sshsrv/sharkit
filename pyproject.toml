@@ -1,6 +1,6 @@
 [project]
 name = "sharkit"
-version = "1.0.0"
+version = "1.0.1"
 description = "OSINT / HUMINT / GEOINT research framework"
 readme = "README.md"
 license = "MIT"
@@ -32,6 +32,10 @@ dependencies = [
 Homepage = "https://github.com/sshsrv/sharkit"
 Repository = "https://github.com/sshsrv/sharkit"
 Issues = "https://github.com/sshsrv/sharkit/issues"
+
+[project.optional-dependencies]
+exif = ["exifread>=2.3.0,<3.0.0"]
+mcp = ["mcp>=2.0.0,<3.0.0"]
 
 [project.scripts]
 sharkit = "sharkit.app:main"
@@ -91,6 +95,11 @@ warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
 module = "exifread"
+ignore_missing_imports = true
+
+# The MCP server is optional (sharkit[mcp]); tolerate a dev env without it.
+[[tool.mypy.overrides]]
+module = "mcp.*"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

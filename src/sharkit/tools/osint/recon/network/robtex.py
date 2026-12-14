@@ -61,29 +61,45 @@ class RobtexTool(Tool):
         if "error" in data:
             return Result(success=False, error=data["error"])
 
-        bgproute = data.get("bgproute", "?")
-        asn = data.get("as", "?")
-        whoisdesc = data.get("whoisdesc", "")
-        name = data.get("name", "?")
-        country = data.get("country", "?")
-        reverse = data.get("reverse", [])
+        # Missing fields come back as "?" or empty: omit them instead of
+        # printing a placeholder line.
+        bgproute = data.get("bgproute") or ""
+        asn = data.get("as") or ""
+        whoisdesc = data.get("whoisdesc") or ""
+        name = data.get("name") or ""
+        country = data.get("country") or ""
+        reverse = data.get("reverse") or []
 
         lines: list[str] = []
         lines.append(f"Robtex info for {ip}:")
 
-        if whoisdesc:
-            lines.append(f"  AS: AS{asn} ({whoisdesc})")
-        else:
-            lines.append(f"  AS: AS{asn}")
-
-        lines.append(f"  Route: {bgproute}")
-        lines.append(f"  Country: {country}")
-        lines.append(f"  Name: {name}")
+        if asn:
+            if whoisdesc:
+                lines.append(f"  AS: AS{asn} ({whoisdesc})")
+            else:
+                lines.append(f"  AS: AS{asn}")
+        if bgproute:
+            lines.append(f"  Route: {bgproute}")
+        if country:
+            lines.append(f"  Country: {country}")
+        if name:
+            lines.append(f"  Name: {name}")
 
         if reverse:
             lines.append("  Passive DNS:")
             for entry in reverse:
                 lines.append(f"    - {entry}")
 
+        if len(lines) == 1:
+            lines.append("  No data returned for this IP.")
+
         result_text = "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={
+                "result": result_text,
+                "asn": str(asn),
+                "route": str(bgproute),
+                "country": str(country),
+            },
+        )

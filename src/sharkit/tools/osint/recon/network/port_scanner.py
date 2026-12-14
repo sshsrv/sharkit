@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import socket
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from sharkit.tools.base import (
     ExecutionContext,
@@ -105,6 +106,8 @@ class PortScannerTool(Tool):
             timeout = float(timeout_spec)
         except ValueError:
             return Result(success=False, error="Timeout must be a number.")
+        if timeout <= 0:
+            return Result(success=False, error="Timeout must be a positive number.")
 
         try:
             ports = _parse_ports(ports_spec)
@@ -114,15 +117,22 @@ class PortScannerTool(Tool):
         if not ports:
             return Result(success=False, error="No valid ports specified.")
 
-        open_ports: list[dict[str, int | str]] = []
-        for port in ports:
+        def probe(port: int) -> dict[str, int | str] | None:
             try:
-                sock = socket.create_connection((host, port), timeout=timeout)
-                sock.close()
-                service = COMMON_SERVICES.get(port, "unknown")
-                open_ports.append({"port": port, "service": service})
+                with socket.create_connection((host, port), timeout=timeout):
+                    return {"port": port, "service": COMMON_SERVICES.get(port, "unknown")}
             except (TimeoutError, OSError):
-                continue
+                return None
+
+        open_ports: list[dict[str, int | str]] = []
+        max_workers = min(len(ports), 256)
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(probe, port): port for port in ports}
+            for fut in as_completed(futures):
+                entry = fut.result()
+                if entry is not None:
+                    open_ports.append(entry)
+        open_ports.sort(key=lambda e: int(e["port"]))
 
         if not open_ports:
             return Result(

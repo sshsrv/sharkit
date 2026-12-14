@@ -51,7 +51,9 @@ class RobotsCheckTool(Tool):
 
         with HttpClient() as client:
             try:
-                resp = client.get(url, timeout=20)
+                # strict=False: a missing robots.txt (404) is a normal answer
+                # handled below, not a failed request.
+                resp = client.get(url, timeout=20, strict=False)
             except Exception as exc:
                 return Result(success=False, error=f"Request failed: {exc}")
 

@@ -39,7 +39,7 @@ class TextEntropyTool(Tool):
     metadata = ToolMetadata(
         name="text_entropy",
         description="Shannon entropy calculator for text analysis",
-        category="osint.util.text",
+        category="osint.analytics.text",
         author="sharkit",
         version="0.1.0",
         safety="safe",

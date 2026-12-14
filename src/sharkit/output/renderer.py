@@ -5,7 +5,6 @@ import shutil
 import textwrap
 import unicodedata
 
-from sharkit import __version__
 from sharkit.output.theme import (
     BOLD,
     DIM,
@@ -126,6 +125,10 @@ class Renderer:
         centered: bool = True,
         message: str | None = None,
     ) -> None:
+        # Imported here: resolving the version costs ~90ms of
+        # importlib.metadata that non-banner code paths never need.
+        from sharkit import __version__
+
         if centered:
             self._print_centered_block(BANNER_ART)
             print()
@@ -232,10 +235,6 @@ class Renderer:
         for ln in all_lines:
             print(ln)
 
-    def result(self, data: dict[str, object]) -> None:
-        lines = [f"{BOLD}{key}{RESET}  {value}" for key, value in data.items()]
-        self.panel("result", "\n".join(lines))
-
     def tool_output(
         self,
         data: dict[str, object],
@@ -254,13 +253,6 @@ class Renderer:
             for i, line in enumerate(lines):
                 self.gutter(tool_name, line, tool_color, i == 0)
 
-    def tool_info(self, metadata: dict[str, str]) -> None:
-        lines = [
-            f"{GRAY}{key}{RESET}  {BOLD}{value}{RESET}"
-            for key, value in metadata.items()
-        ]
-        self.panel("tool info", "\n".join(lines))
-
     def raw(self, text: str) -> None:
         print(text, end="")
 
@@ -269,10 +261,6 @@ class Renderer:
         self.gutter(tag, lines[0], color, is_first=True)
         for line in lines[1:]:
             print(f"{color}{BOLD}│{RESET} {line}")
-
-    def single_line(self, message: str) -> None:
-        """Render a single-line message with dash separator."""
-        print(f"  {GRAY}-{RESET} {message}")
 
     def dash_line(self, tag: str, message: str) -> None:
         """Render tag - message (single-line dash format without │)."""
@@ -286,15 +274,35 @@ class Renderer:
             prefix = f"{RESET}{' ' * (_visible_len(name) + 1)}{c}{BOLD}│{RESET} "
         print(prefix + line)
 
-    def support_creator(self, author: str, tool_name: str, git_url: str) -> None:
+    def support_creator(
+        self, author: str, tool_name: str, git_url: str | None = None
+    ) -> None:
+        repo = (git_url or "").strip().rstrip("/")
+        if "/releases/" in repo:
+            repo = repo.split("/releases/", 1)[0]
+        if repo.endswith(".git"):
+            repo = repo[:-4]
         lines = [
             f"Thanks to {author} for building {tool_name}!",
             "If you find this tool useful, please consider:",
             "",
-            f"⭐ Star the repo: {git_url}",
-            f"🐛 Report issues: {git_url}/issues",
-            f"💰 Sponsor the author: {git_url}/sponsors",
-            "",
-            f"{DIM}Without creators like them, sharkit wouldn't exist! :3{RESET}",
         ]
+        if repo:
+            lines.extend(
+                [
+                    f"⭐ Star the repo: {repo}",
+                    f"🐛 Report issues: {repo}/issues",
+                    f"💰 Sponsor the author: {repo}/sponsors",
+                ]
+            )
+        else:
+            lines.append(
+                f"{DIM}Find {tool_name} on PyPI or GitHub and support its author!{RESET}"
+            )
+        lines.extend(
+            [
+                "",
+                f"{DIM}Without creators like them, sharkit wouldn't exist! :3{RESET}",
+            ]
+        )
         self.panel(None, "\n".join(lines))

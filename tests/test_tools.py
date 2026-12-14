@@ -3,7 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from sharkit.tools.base import ExecutionContext, OptionDefinition, Result, Tool, ToolMetadata
+from sharkit.exceptions import ToolError
+from sharkit.tools.base import (
+    ExecutionContext,
+    OptionDefinition,
+    Result,
+    Tool,
+    ToolMetadata,
+    parse_bool,
+    validate_options,
+)
 from sharkit.tools.registry import ToolRegistry
 
 
@@ -83,6 +92,78 @@ def test_tool_execute():
     assert result.data["target"] == "localhost"
 
 
+@pytest.mark.parametrize("value", [None, "", "   ", "false", "no", "0", "off"])
+def test_parse_bool_treats_unset_and_false_as_false(value):
+    assert parse_bool(value) is False
+
+
+@pytest.mark.parametrize("value", ["true", "yes", "1", "on", "enabled"])
+def test_parse_bool_true_spellings(value):
+    assert parse_bool(value) is True
+
+
+def test_parse_bool_rejects_garbage():
+    with pytest.raises(ValueError):
+        parse_bool("maybe")
+
+
+def test_validate_options_accepts_blank_bool_but_rejects_blank_required():
+    options_def = {
+        "username": OptionDefinition(name="username", description="User", required=True),
+        "json": OptionDefinition(
+            name="json", description="JSON", required=False, type="bool", default="false"
+        ),
+    }
+
+    assert validate_options({"username": "alice", "json": ""}, options_def) == []
+    assert "missing required option: username" in validate_options(
+        {"username": "  ", "json": ""}, options_def
+    )
+
+
+def test_set_option_normalizes_and_rejects_bool_values():
+    class BoolTool(Tool):
+        metadata = ToolMetadata(
+            name="booltool",
+            description="Bool option",
+            category="testing",
+            author="test",
+            version="0.1.0",
+        )
+
+        def __init__(self):
+            self._options = {
+                "loud": OptionDefinition(
+                    name="loud", description="Shout", type="bool", default="false"
+                )
+            }
+
+        def get_options(self):
+            return self._options
+
+        def execute(self, context):
+            return Result(success=True)
+
+    tool = BoolTool()
+    tool.set_option("loud", "YES")
+    assert tool.get_options()["loud"].value == "true"
+    tool.set_option("loud", "")
+    assert tool.get_options()["loud"].value == "false"
+    tool.set_option("loud", None)
+    assert tool.get_options()["loud"].value is None
+    with pytest.raises(ToolError):
+        tool.set_option("loud", "maybe")
+
+
+def test_all_bool_options_declare_a_default():
+    from sharkit.tools.loader import build_registry
+
+    for path, tool_class in build_registry().get_all_tools().items():
+        for name, opt in tool_class().get_options().items():
+            if opt.type == "bool":
+                assert opt.default is not None, f"{path}: bool option {name} has no default"
+
+
 def test_registry_register_and_get():
     registry = ToolRegistry()
     registry.register_tool(MockTool)
@@ -111,3 +192,98 @@ def test_registry_search():
     assert len(results) == 1
     results = registry.search_tools("nonexistent")
     assert len(results) == 0
+
+
+def test_tool_categories_mirror_their_path():
+    # Regression: categories used to drift from the file layout (bare "recon",
+    # "osint.humint.*" under osint/recon/..., "dns" vs "domains"). The category
+    # is now derived from the path so it can never diverge again.
+    from sharkit.tools.loader import build_registry
+
+    registry = build_registry()
+    tools = registry.get_all_tools()
+    assert tools, "registry should discover the bundled tools"
+
+    for path, tool_class in tools.items():
+        expected = ".".join(path.split("/")[:-1])
+        assert tool_class.metadata.category == expected, (
+            f"{path}: category {tool_class.metadata.category!r} != {expected!r}"
+        )
+        # Every tool lives under a top-level domain: the three research
+        # domains plus "system" for framework self-management (tool_install).
+        assert expected.split(".")[0] in ("osint", "humint", "geoint", "system"), path
+
+
+def test_load_tool_fast_path_by_name_path_and_separator():
+    from sharkit.tools.loader import default_tools_dir, load_tool
+
+    tools_dir = default_tools_dir()
+
+    by_name = load_tool(tools_dir, "ip_info")
+    assert by_name is not None
+    assert by_name[1] == "osint/recon/network/ip_info"
+
+    by_path = load_tool(tools_dir, "osint/recon/network/ip_info")
+    assert by_path is not None
+    assert by_path[1] == "osint/recon/network/ip_info"
+
+    # Dash/underscore-insensitive, like the interactive "use" command.
+    by_dash = load_tool(tools_dir, "ip-info")
+    assert by_dash is not None
+    assert by_dash[1] == "osint/recon/network/ip_info"
+
+
+def test_load_tool_fast_path_rejects_ambiguous_or_unknown_queries():
+    from sharkit.tools.loader import default_tools_dir, load_tool
+
+    tools_dir = default_tools_dir()
+
+    # Substring queries need the full registry (several tools may match).
+    assert load_tool(tools_dir, "ipinf") is None
+    assert load_tool(tools_dir, "definitely_not_a_tool") is None
+
+
+def test_load_tool_result_matches_full_discovery():
+    from sharkit.tools.loader import build_registry, default_tools_dir, load_tool
+
+    registry = build_registry()
+    tools_dir = default_tools_dir()
+
+    for query in ("ip_info", "osint/recon/network/ip_info", "ip-info", "base64"):
+        fast = load_tool(tools_dir, query)
+        if fast is None:
+            continue
+        fast_class, fast_path = fast
+        full_class = registry.get_tool(fast_path)
+        assert full_class is fast_class, query
+
+
+def test_get_all_tools_is_cached_until_next_register():
+    class CachedTool(Tool):
+        metadata = ToolMetadata(
+            name="cached",
+            description="Cache probe",
+            category="testing",
+            author="test",
+            version="0.1.0",
+        )
+
+        def get_options(self) -> dict[str, OptionDefinition]:
+            return {}
+
+        def execute(self, context: ExecutionContext) -> Result:
+            return Result(success=True, data={})
+
+    class CachedToolTwo(CachedTool):
+        metadata = replace(CachedTool.metadata, name="cached_two")
+
+    registry = ToolRegistry()
+    registry.register_tool(CachedTool, "pkg/cached")
+
+    first = registry.get_all_tools()
+    assert registry.get_all_tools() is first  # served from cache
+
+    registry.register_tool(CachedToolTwo, "pkg/cached_two")
+    second = registry.get_all_tools()
+    assert second is not first  # invalidated by register_tool
+    assert "pkg/cached_two" in second

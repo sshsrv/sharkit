@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+from urllib.parse import quote
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -12,6 +14,47 @@ from sharkit.tools.base import (
 )
 
 IPINFO_API = "https://ipinfo.io"
+IPWHO_API = "https://ipwho.is"
+
+
+def _ipwho_lookup(ip: str) -> dict[str, object] | None:
+    """Keyless HTTPS fallback (ipwho.is), normalized to ipinfo.io's fields.
+
+    Returns None when the fallback cannot answer, so the caller can keep
+    the original error message.
+    """
+    target = ip.strip()
+    url = f"{IPWHO_API}/" if target.lower() == "me" else f"{IPWHO_API}/{quote(target, safe='')}"
+    try:
+        with HttpClient() as client:
+            resp = client.get(url, timeout=20, strict=False)
+    except Exception:
+        return None
+    if resp.status_code != 200:
+        return None
+    try:
+        payload = json.loads(resp.content)
+    except Exception:
+        return None
+    if not isinstance(payload, dict) or payload.get("success") is False:
+        return None
+    connection = payload.get("connection") or {}
+    timezone = payload.get("timezone") or {}
+    if not isinstance(connection, dict):
+        connection = {}
+    if not isinstance(timezone, dict):
+        timezone = {}
+    return {
+        "ip": payload.get("ip", "?"),
+        "city": payload.get("city", "?"),
+        "region": payload.get("region", "?"),
+        "country": payload.get("country", "?"),
+        "loc": f"{payload.get('latitude', '?')},{payload.get('longitude', '?')}",
+        "org": connection.get("org") or connection.get("isp") or "?",
+        "timezone": timezone.get("id", "?"),
+        "postal": "-",
+        "hostname": connection.get("domain") or "-",
+    }
 
 
 class IPInfoTool(Tool):
@@ -32,6 +75,14 @@ class IPInfoTool(Tool):
                 description="IP address to look up (use 'me' for your own IP)",
                 required=True,
             ),
+            "token": OptionDefinition(
+                name="token",
+                description=(
+                    "ipinfo.io API token; falls back to the IPINFO_TOKEN "
+                    "environment variable (raises the free rate limit)"
+                ),
+                required=False,
+            ),
         }
 
     def get_options(self) -> dict[str, OptionDefinition]:
@@ -42,24 +93,69 @@ class IPInfoTool(Tool):
         if not ip:
             return Result(success=False, error="Option 'ip' is required.")
 
-        url = f"{IPINFO_API}/{ip}/json"
+        # ipinfo.io serves the caller's own address on /json (the /me path is
+        # a token-only API and answers 404 without one).
+        url = (
+            f"{IPINFO_API}/json"
+            if ip.strip().lower() == "me"
+            else f"{IPINFO_API}/{quote(ip, safe='')}/json"
+        )
 
-        with HttpClient() as client:
+        token = (context.options.get("token") or "").strip() or os.environ.get(
+            "IPINFO_TOKEN", ""
+        ).strip()
+        headers = {"Authorization": f"Bearer {token}"} if token else None
+
+        primary_error = ""
+        data: dict[str, object] | None = None
+
+        with HttpClient(headers=headers) as client:
             try:
-                resp = client.get(url, timeout=30)
+                # 429 and errors are handled below with readable messages.
+                resp = client.get(url, timeout=30, strict=False)
             except Exception as exc:
-                return Result(success=False, error=f"Request failed: {exc}")
+                primary_error = f"Request failed: {exc}"
+                resp = None
 
-        try:
-            data = json.loads(resp.content)
-        except Exception:
-            return Result(
-                success=False,
-                error=f"Failed to parse response (status {resp.status_code})",
-            )
+        if resp is not None:
+            if resp.status_code == 429:
+                primary_error = (
+                    "ipinfo.io rate limit reached (429): pass --token or set "
+                    "IPINFO_TOKEN (free at ipinfo.io), or try again later."
+                )
+            elif resp.status_code != 200:
+                primary_error = (
+                    f"ipinfo.io returned HTTP {resp.status_code} for {ip}."
+                )
+            else:
+                try:
+                    parsed: object = json.loads(resp.content)
+                except Exception:
+                    parsed = None
+                    primary_error = (
+                        f"Failed to parse response (status {resp.status_code})"
+                    )
+                if isinstance(parsed, dict) and "error" in parsed:
+                    err = parsed["error"]
+                    primary_error = (
+                        err.get("message", "Unknown error")
+                        if isinstance(err, dict)
+                        else str(err)
+                    )
+                elif isinstance(parsed, dict):
+                    data = parsed
+                elif not primary_error:
+                    primary_error = "Unexpected ipinfo.io response shape."
 
-        if "error" in data:
-            return Result(success=False, error=data["error"].get("message", "Unknown error"))
+        note = ""
+        if data is None:
+            # Keyless HTTPS fallback: keeps the tool useful when the free
+            # ipinfo.io tier is exhausted and no token is configured.
+            fallback = _ipwho_lookup(ip)
+            if fallback is None:
+                return Result(success=False, error=primary_error or "Lookup failed.")
+            data = fallback
+            note = f"Note: {primary_error} Showing ipwho.is data instead."
 
         lines: list[str] = []
         lines.append(f"IP: {data.get('ip', '?')}")
@@ -71,6 +167,9 @@ class IPInfoTool(Tool):
         lines.append(f"Timezone: {data.get('timezone', '?')}")
         lines.append(f"Postal Code: {data.get('postal', '?')}")
         lines.append(f"Hostname: {data.get('hostname', '?')}")
+        if note:
+            lines.append("")
+            lines.append(note)
 
         result_text = "\n".join(lines)
         return Result(success=True, data={"result": result_text})

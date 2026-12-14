@@ -1,7 +1,7 @@
 import pytest
 
 from sharkit.commands.base import Command, CommandContext
-from sharkit.commands.builtins import BUILTIN_COMMANDS, ShowCommand
+from sharkit.commands.builtins import BUILTIN_COMMANDS, HistoryCommand, ShowCommand
 from sharkit.commands.registry import CommandRegistry
 from sharkit.console.completion import CompletionEngine
 from sharkit.tools.base import ToolMetadata
@@ -219,3 +219,136 @@ def test_completion_includes_geoint_for_show():
     engine = CompletionEngine()
     completions = engine.get_completions("show g", CommandRegistry(), ToolRegistry(), None)
     assert "geoint" in completions
+
+
+def test_run_command_unset_bool_option_does_not_crash():
+    # Regression: RunCommand used to pass unset options as "", and parse_bool("")
+    # raised inside tools that read bool options (e.g. sherlock --json).
+    from sharkit.commands.builtins import RunCommand
+    from sharkit.tools.base import (
+        ExecutionContext,
+        OptionDefinition,
+        Result,
+        Tool,
+        parse_bool,
+    )
+
+    class BoolTool(Tool):
+        metadata = ToolMetadata(
+            name="booltool",
+            description="Reads a bool option",
+            category="testing",
+            author="test",
+            version="0.1.0",
+        )
+
+        def __init__(self):
+            self._options = {
+                "loud": OptionDefinition(
+                    name="loud", description="Shout", required=False, type="bool"
+                )
+            }
+
+        def get_options(self):
+            return self._options
+
+        def execute(self, context: ExecutionContext):
+            loud = parse_bool(context.options.get("loud"))
+            return Result(success=True, data={"result": f"loud={loud}"})
+
+    registry = ToolRegistry()
+    registry.register_tool(BoolTool)
+    context = CommandContext(
+        session={"tool_registry": registry}, current_tool="booltool"
+    )
+
+    out = RunCommand().execute(context, [])
+
+    assert out is not None
+    assert "loud=False" in out
+
+
+def test_set_and_unset_bool_options_clear_or_validate_values():
+    from sharkit.commands.builtins import SetCommand, UnsetCommand
+    from sharkit.tools.base import OptionDefinition, Result, Tool
+
+    class BoolTool(Tool):
+        metadata = ToolMetadata(
+            name="booltool",
+            description="Reads a bool option",
+            category="testing",
+            author="test",
+            version="0.1.0",
+        )
+
+        def __init__(self):
+            self._options = {
+                "loud": OptionDefinition(
+                    name="loud",
+                    description="Shout",
+                    required=False,
+                    default="false",
+                    type="bool",
+                )
+            }
+
+        def get_options(self):
+            return self._options
+
+        def execute(self, context):
+            return Result(success=True)
+
+    registry = ToolRegistry()
+    registry.register_tool(BoolTool)
+    context = CommandContext(
+        session={"tool_registry": registry, "renderer": None, "tool_instances": {}},
+        current_tool="booltool",
+    )
+
+    out = SetCommand().execute(context, ["loud", "maybe"])
+    assert out is not None
+    assert "Invalid value" in out
+
+    SetCommand().execute(context, ["loud", "true"])
+    instance = context.session["tool_instances"]["booltool"]
+    assert instance.get_options()["loud"].value == "true"
+
+    # A bare "set loud" clears the explicit value; the default applies again.
+    SetCommand().execute(context, ["loud"])
+    assert instance.get_options()["loud"].value is None
+
+    SetCommand().execute(context, ["loud", "true"])
+    UnsetCommand().execute(context, ["loud"])
+    assert instance.get_options()["loud"].value is None
+
+
+class FakeHistoryManager:
+    def __init__(self, entries: list[str]) -> None:
+        self._entries = entries
+
+    def get_history(self, limit: int = 100) -> list[str]:
+        return list(self._entries)
+
+
+def test_history_zero_or_negative_limit_shows_nothing():
+    # Regression: "history -n 0" used to fall through to "all entries".
+    renderer = MockRenderer()
+    context = CommandContext(
+        session={"history_manager": FakeHistoryManager(["help", "use x"]), "renderer": renderer},
+        current_tool=None,
+    )
+
+    assert HistoryCommand().execute(context, ["-n", "0"]) == "No command history."
+    assert HistoryCommand().execute(context, ["-n", "-1"]) == "No command history."
+    assert renderer.tables == []
+
+
+def test_history_limit_shows_last_entries():
+    renderer = MockRenderer()
+    context = CommandContext(
+        session={"history_manager": FakeHistoryManager(["help", "use x"]), "renderer": renderer},
+        current_tool=None,
+    )
+
+    assert HistoryCommand().execute(context, ["-n", "1"]) is None
+    assert renderer.tables[0][2] == [["2", "use x"]]

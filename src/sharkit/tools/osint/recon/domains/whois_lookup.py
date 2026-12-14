@@ -83,7 +83,7 @@ class WhoisLookupTool(Tool):
     metadata = ToolMetadata(
         name="whois_lookup",
         description="WHOIS lookup for domains, IPs, and ASNs",
-        category="osint.recon.network",
+        category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
         safety="safe",

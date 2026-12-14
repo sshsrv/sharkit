@@ -11,12 +11,15 @@ from sharkit.tools.base import (
     ToolMetadata,
 )
 
+# The public API can list hundreds of sources; keep the report readable.
+MAX_SOURCES = 25
+
 
 class LeakCheckTool(Tool):
     metadata = ToolMetadata(
         name="leak_check",
         description="Check if an email, username, or hash has been exposed in data breaches",
-        category="osint.humint.leaks",
+        category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -64,22 +67,39 @@ class LeakCheckTool(Tool):
             return Result(success=False, error=f"API error: {error_msg}")
 
         found = data.get("found", 0)
-        breaches = data.get("breaches", [])
+        # The public API reports a global list of exposed data types plus the
+        # breach sources (name + date), not one entry per breach.
+        fields = data.get("fields") or []
+        sources = data.get("sources") or []
 
         lines: list[str] = []
         lines.append(f"Query: {query}")
         lines.append(f"Breaches found: {found}")
 
-        if breaches:
-            lines.append("\n--- Breaches ---")
-            for breach in breaches:
-                name = breach.get("name", "Unknown")
-                date = breach.get("date", "Unknown")
-                fields = breach.get("fields", [])
-                date_display = date if date else "Unknown date"
-                lines.append(f"  [{date_display}] {name}")
-                if fields:
-                    lines.append(f"    Data exposed: {', '.join(fields)}")
+        if fields:
+            lines.append("\n--- Exposed data types ---")
+            lines.append(f"  {', '.join(str(f) for f in fields)}")
+
+        if sources:
+            shown = min(len(sources), MAX_SOURCES)
+            lines.append(f"\n--- Sources (showing {shown} of {len(sources)}) ---")
+            for source in sources[:MAX_SOURCES]:
+                name = source.get("name", "Unknown")
+                date = source.get("date") or "Unknown date"
+                lines.append(f"  [{date}] {name}")
+            if len(sources) > MAX_SOURCES:
+                lines.append(f"  ... and {len(sources) - MAX_SOURCES} more")
+
+        if not sources and not fields and not found:
+            lines.append("No breach data found for this query.")
 
         result_text = "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={
+                "result": result_text,
+                "found": found,
+                "fields": [str(f) for f in fields],
+                "sources": len(sources),
+            },
+        )

@@ -15,7 +15,7 @@ class HashLookupTool(Tool):
     metadata = ToolMetadata(
         name="hash_lookup",
         description="Generate cryptographic hashes from text",
-        category="osint.util.hash",
+        category="osint.analytics.hashes",
         author="sharkit",
         version="0.1.0",
         safety="safe",

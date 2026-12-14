@@ -8,12 +8,14 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, type[Tool]] = {}
         self._paths: dict[str, str] = {}
+        self._all_tools: dict[str, type[Tool]] | None = None
 
     def register_tool(self, tool_class: type[Tool], path: str | None = None) -> None:
         name = tool_class.metadata.name
         self._tools[name] = tool_class
         if path:
             self._paths[path] = name
+        self._all_tools = None
 
     def get_tool(self, key: str) -> type[Tool] | None:
         tool = self._tools.get(key)
@@ -63,14 +65,21 @@ class ToolRegistry:
         ]
 
     def get_all_tools(self) -> dict[str, type[Tool]]:
-        result: dict[str, type[Tool]] = {}
-        pathed_names = set(self._paths.values())
-        for name, cls in self._tools.items():
-            if name not in pathed_names:
-                result[name] = cls
-        for path, name in self._paths.items():
-            result[path] = self._tools[name]
-        return result
+        """Map both short names and full paths to tool classes.
+
+        The mapping is cached until the next ``register_tool``; callers must
+        treat the returned dict as read-only.
+        """
+        if self._all_tools is None:
+            result: dict[str, type[Tool]] = {}
+            pathed_names = set(self._paths.values())
+            for name, cls in self._tools.items():
+                if name not in pathed_names:
+                    result[name] = cls
+            for path, name in self._paths.items():
+                result[path] = self._tools[name]
+            self._all_tools = result
+        return self._all_tools
 
     def get_tool_path(self, name: str) -> str:
         """Return the full path for a tool name, or just the name if no path."""

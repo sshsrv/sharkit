@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 from sharkit.network.client import HttpClient
 from sharkit.tools.base import (
@@ -16,7 +17,7 @@ class EmailReputationTool(Tool):
     metadata = ToolMetadata(
         name="email_reputation",
         description="Check email reputation and suspicious activity via emailrep.io",
-        category="osint.humint.reputation",
+        category="osint.recon.emails",
         author="sharkit",
         version="0.1.0",
         safety="safe",
@@ -30,6 +31,14 @@ class EmailReputationTool(Tool):
                 description="Email address to check",
                 required=True,
             ),
+            "api_key": OptionDefinition(
+                name="api_key",
+                description=(
+                    "emailrep.io API key; falls back to the EMAILREP_API_KEY "
+                    "environment variable (keyless tier is ~100 req/day)"
+                ),
+                required=False,
+            ),
         }
 
     def get_options(self) -> dict[str, OptionDefinition]:
@@ -40,12 +49,38 @@ class EmailReputationTool(Tool):
         if not email:
             return Result(success=False, error="Option 'email' is required.")
 
+        api_key = (context.options.get("api_key") or "").strip() or os.environ.get(
+            "EMAILREP_API_KEY", ""
+        ).strip()
+        headers = {"X-EmailRep-Api-Key": api_key} if api_key else None
+
         url = f"https://emailrep.io/{email}"
-        with HttpClient() as client:
+        with HttpClient(headers=headers) as client:
             try:
-                resp = client.get(url, timeout=30)
+                # 429/401 are handled below with a readable message.
+                resp = client.get(url, timeout=30, strict=False)
             except Exception as exc:
                 return Result(success=False, error=f"Request failed: {exc}")
+
+        if resp.status_code == 429:
+            return Result(
+                success=False,
+                error=(
+                    "emailrep.io rate limit reached (429): the keyless tier allows "
+                    "about 100 requests per day. Pass --api-key or set "
+                    "EMAILREP_API_KEY (free at emailrep.io), or try again later."
+                ),
+            )
+        if resp.status_code in (401, 403):
+            return Result(
+                success=False,
+                error=(
+                    f"emailrep.io refused the request (HTTP {resp.status_code}): "
+                    "check the API key."
+                ),
+            )
+        if resp.status_code != 200:
+            return Result(success=False, error=f"HTTP {resp.status_code} for {url}")
 
         try:
             data = json.loads(resp.content)

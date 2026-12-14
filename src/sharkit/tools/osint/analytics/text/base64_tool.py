@@ -17,7 +17,7 @@ class Base64Tool(Tool):
     metadata = ToolMetadata(
         name="base64_tool",
         description="Base64 encode or decode text",
-        category="osint.util.text",
+        category="osint.analytics.text",
         author="sharkit",
         version="0.1.0",
         safety="safe",

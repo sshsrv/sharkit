@@ -22,7 +22,7 @@ class OTXQueryTool(Tool):
     metadata = ToolMetadata(
         name="otx_query",
         description="Query AlienVault OTX for threat intelligence on IPs, domains, and URLs",
-        category="osint.recon.domain",
+        category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
         safety="safe",

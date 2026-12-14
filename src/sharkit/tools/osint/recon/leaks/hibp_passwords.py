@@ -17,7 +17,7 @@ class HIBPPasswordsTool(Tool):
     metadata = ToolMetadata(
         name="hibp_passwords",
         description="Check if a password has been exposed in known breaches using k-anonymity",
-        category="osint.humint.leaks",
+        category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",
         safety="safe",
