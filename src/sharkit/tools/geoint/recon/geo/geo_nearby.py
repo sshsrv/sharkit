@@ -101,8 +101,7 @@ class GeoNearbyTool(Tool):
     metadata = ToolMetadata(
         name="geo_nearby",
         description=(
-            "Find OpenStreetMap POIs around a point via the Overpass API "
-            "(amenities, shops, tourism, leisure, custom tags)"
+            "Find nearby OSM POIs (Overpass)"
         ),
         category="geoint.recon.geo",
         author="sharkit",

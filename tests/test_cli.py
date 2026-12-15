@@ -160,6 +160,17 @@ def test_no_args_prints_usage_and_lists_tools(tools_dir: Path, capsys) -> None:
     assert "echo" in out
 
 
+def test_tool_list_fits_narrow_terminal(
+    tools_dir: Path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "_term_width", lambda: 30)
+    _run([], tools_dir)
+    out = capsys.readouterr().out
+    listing = out.split("Available tools", 1)[1].splitlines()[1:]
+    assert "…" in out
+    assert all(len(line) <= 30 for line in listing)
+
+
 def test_general_help(tools_dir: Path, capsys) -> None:
     code = _run(["--help"], tools_dir)
     out = capsys.readouterr().out

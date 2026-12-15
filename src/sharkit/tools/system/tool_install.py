@@ -35,10 +35,7 @@ class ToolInstallTool(Tool):
     metadata = ToolMetadata(
         name="tool_install",
         description=(
-            "Install, update, inspect or uninstall external sharkit tools on "
-            "demand. Works from a closed catalog of curated install specs "
-            "(no arbitrary shell); an install clones a repo and sets up a "
-            "venv, so it can take a few minutes."
+            "Install or manage external tools"
         ),
         category="system",
         author="sharkit",
@@ -68,9 +65,7 @@ class ToolInstallTool(Tool):
             "name": OptionDefinition(
                 name="name",
                 description=(
-                    "External tool to act on (required for every action "
-                    "except 'list'); must belong to the closed catalog, see "
-                    "action=list"
+                    "Tool name from action=list (not needed for list)"
                 ),
                 required=False,
                 choices=choices or None,

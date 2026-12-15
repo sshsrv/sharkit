@@ -67,7 +67,7 @@ def _dms_to_decimal(dms_tag: Any, ref_tag: Any) -> float | None:
 class EXIFReaderTool(Tool):
     metadata = ToolMetadata(
         name="exif_reader",
-        description="Read EXIF metadata from local image files",
+        description="Read EXIF metadata from local images",
         category="osint.analytics.images",
         author="sharkit",
         version="0.1.0",

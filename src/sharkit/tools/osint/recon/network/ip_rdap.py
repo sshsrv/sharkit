@@ -62,7 +62,7 @@ def vcard(entity: dict[str, Any]) -> str | None:
 class IpRdapTool(Tool):
     metadata = ToolMetadata(
         name="ip_rdap",
-        description="Query the public RDAP registry for an IP, domain or autonomous system",
+        description="Query RDAP for IPs, domains and ASNs",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

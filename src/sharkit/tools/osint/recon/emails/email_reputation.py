@@ -16,7 +16,7 @@ from sharkit.tools.base import (
 class EmailReputationTool(Tool):
     metadata = ToolMetadata(
         name="email_reputation",
-        description="Check email reputation and suspicious activity via emailrep.io",
+        description="Check email reputation via emailrep.io",
         category="osint.recon.emails",
         author="sharkit",
         version="0.1.0",
@@ -34,8 +34,7 @@ class EmailReputationTool(Tool):
             "api_key": OptionDefinition(
                 name="api_key",
                 description=(
-                    "emailrep.io API key; falls back to the EMAILREP_API_KEY "
-                    "environment variable (keyless tier is ~100 req/day)"
+                    "emailrep.io key (or EMAILREP_API_KEY env var)"
                 ),
                 required=False,
             ),

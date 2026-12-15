@@ -54,6 +54,8 @@ async def _scenario() -> None:
         assert len(names) == len(set(names)), "MCP tool names must be unique"
         assert "ip_info" in names
         assert "base64_tool" in names
+        assert "find_tools" in names
+        assert "tool_help" in names
         # scraperx was removed: its PyPI wheel ships no binary.
         assert "scraperx" not in names
 
@@ -75,19 +77,31 @@ async def _scenario() -> None:
         assert payload["error"] is None
         assert "aGVsbG8=" in payload["data"]["result"]
 
-        # 5. Missing required option -> validation error, not a crash.
+        # 5. Catalog discovery tools work over the real protocol.
+        found = await session.call_tool("find_tools", {"query": "shodan"})
+        assert found.is_error is False
+        payload = json.loads(found.content[0].text)
+        assert any(item["name"] == "shodan_internetdb" for item in payload["data"]["tools"])
+
+        helped = await session.call_tool("tool_help", {"tool": "base64_tool"})
+        assert helped.is_error is False
+        payload = json.loads(helped.content[0].text)
+        assert payload["data"]["name"] == "base64_tool"
+        assert any(opt["name"] == "mode" for opt in payload["data"]["options"])
+
+        # 6. Missing required option -> validation error, not a crash.
         result = await session.call_tool("ip_info", {})
         assert result.is_error is True
         payload = json.loads(result.content[0].text)
         assert payload["success"] is False
         assert "missing required option" in payload["error"]
 
-        # 6. Unknown tool -> contained error.
+        # 7. Unknown tool -> contained error.
         result = await session.call_tool("no_such_tool", {"x": 1})
         assert result.is_error is True
         assert "Unknown tool" in result.content[0].text
 
-        # 7. Value outside a declared choices set -> validation error.
+        # 8. Value outside a declared choices set -> validation error.
         result = await session.call_tool(
             "base64_tool", {"text": "x", "mode": "warp"}
         )

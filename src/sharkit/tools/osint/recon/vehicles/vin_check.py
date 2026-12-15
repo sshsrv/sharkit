@@ -160,7 +160,7 @@ def model_years(code: str) -> tuple[int, ...]:
 class VinCheckTool(Tool):
     metadata = ToolMetadata(
         name="vin_check",
-        description="Validate a 17-character VIN (check digit, charset, model year)",
+        description="Validate a VIN and decode year",
         category="osint.recon.vehicles",
         author="sharkit",
         version="0.1.0",
@@ -178,8 +178,7 @@ class VinCheckTool(Tool):
             "decode": OptionDefinition(
                 name="decode",
                 description=(
-                    "Also decode make/model/year via NHTSA's public vPIC API "
-                    "(best coverage for North American VINs)"
+                    "Also decode make/model/year via NHTSA vPIC"
                 ),
                 required=False,
                 default="false",

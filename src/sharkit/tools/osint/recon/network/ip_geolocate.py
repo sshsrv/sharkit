@@ -81,7 +81,7 @@ def _ipwho_data(ip: str) -> dict[str, object] | None:
 class IpGeolocateTool(Tool):
     metadata = ToolMetadata(
         name="ip_geolocate",
-        description="IP address geolocation via ip-api.com (HTTPS fallback: ipwho.is)",
+        description="Geolocate an IP via ip-api or ipwho.is",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

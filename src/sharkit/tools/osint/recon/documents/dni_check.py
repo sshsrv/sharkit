@@ -99,7 +99,7 @@ def detect_type(text: str, forced: str) -> str | None:
 class DniCheckTool(Tool):
     metadata = ToolMetadata(
         name="dni_check",
-        description="Validate a Spanish DNI/NIE/CIF and compute its control letter",
+        description="Validate a Spanish DNI/NIE/CIF",
         category="osint.recon.documents",
         author="sharkit",
         version="0.1.0",

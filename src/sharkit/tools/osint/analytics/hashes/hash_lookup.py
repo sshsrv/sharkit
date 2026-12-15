@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class HashLookupTool(Tool):
     metadata = ToolMetadata(
         name="hash_lookup",
-        description="Generate cryptographic hashes from text",
+        description="Generate MD5/SHA hashes from text",
         category="osint.analytics.hashes",
         author="sharkit",
         version="0.1.0",

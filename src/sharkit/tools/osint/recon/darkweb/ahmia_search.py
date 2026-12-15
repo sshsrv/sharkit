@@ -17,7 +17,7 @@ ONION_PATTERN = re.compile(r"[a-z2-7]{16,56}\.onion")
 class AhmiaSearchTool(Tool):
     metadata = ToolMetadata(
         name="ahmia_search",
-        description="Search for .onion hidden services on the Ahmia search engine",
+        description="Search .onion sites on Ahmia",
         category="osint.recon.darkweb",
         author="sharkit",
         version="0.1.0",

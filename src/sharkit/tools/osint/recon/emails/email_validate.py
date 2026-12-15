@@ -172,7 +172,7 @@ def query_mx(client: HttpClient, domain: str) -> tuple[int, list[str]]:
 class EmailValidateTool(Tool):
     metadata = ToolMetadata(
         name="email_validate",
-        description="Check an email address syntax, disposable/role flags and MX records",
+        description="Validate email syntax and MX",
         category="osint.recon.emails",
         author="sharkit",
         version="0.1.0",

@@ -60,8 +60,7 @@ class IbanCheckTool(Tool):
     metadata = ToolMetadata(
         name="iban_check",
         description=(
-            "Validate an IBAN (MOD-97) and break down Spanish accounts "
-            "into bank/office/account"
+            "Validate and decode an IBAN"
         ),
         category="osint.recon.financial",
         author="sharkit",

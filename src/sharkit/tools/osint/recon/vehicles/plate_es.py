@@ -46,8 +46,7 @@ class PlateEsTool(Tool):
     metadata = ToolMetadata(
         name="plate_es",
         description=(
-            "Decode a Spanish registration plate "
-            "(national, special, diplomatic or provincial)"
+            "Decode a Spanish registration plate"
         ),
         category="osint.recon.vehicles",
         author="sharkit",

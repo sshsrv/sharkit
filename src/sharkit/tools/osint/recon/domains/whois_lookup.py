@@ -82,7 +82,7 @@ def _query_whois(host: str, query: str, port: int = 43) -> str:
 class WhoisLookupTool(Tool):
     metadata = ToolMetadata(
         name="whois_lookup",
-        description="WHOIS lookup for domains, IPs, and ASNs",
+        description="WHOIS lookup for domains, IPs and ASNs",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",

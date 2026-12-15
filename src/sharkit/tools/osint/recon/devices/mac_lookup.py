@@ -63,7 +63,7 @@ def lookup(mac_hex: str, table: dict[str, str]) -> str | None:
 class MacLookupTool(Tool):
     metadata = ToolMetadata(
         name="mac_lookup",
-        description="Look up the vendor of a MAC address from the IEEE OUI registry",
+        description="Find a MAC vendor (IEEE OUI)",
         category="osint.recon.devices",
         author="sharkit",
         version="0.1.0",

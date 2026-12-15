@@ -72,7 +72,7 @@ def isbn10_to_isbn13(number: str) -> str:
 class IsbnCheckTool(Tool):
     metadata = ToolMetadata(
         name="isbn_check",
-        description="Validate an ISBN-10/ISBN-13 or EAN-13 barcode and convert between them",
+        description="Validate ISBN/EAN barcodes and convert",
         category="osint.recon.documents",
         author="sharkit",
         version="0.1.0",

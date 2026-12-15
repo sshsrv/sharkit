@@ -22,8 +22,7 @@ class IOCCheckTool(Tool):
     metadata = ToolMetadata(
         name="ioc_check",
         description=(
-            "Check an IOC (URL, domain, IP, hash) against community threat "
-            "feeds (TweetFeed, CC0)"
+            "Check IOCs on threat feeds"
         ),
         category="osint.recon.leaks",
         author="sharkit",
@@ -37,8 +36,7 @@ class IOCCheckTool(Tool):
             "value": OptionDefinition(
                 name="value",
                 description=(
-                    "Indicator to check: URL, domain, IP or hash "
-                    "(defanged input like hxxp:// or [.] is accepted)"
+                    "URL, domain, IP or hash (defanged input accepted)"
                 ),
                 required=True,
             ),

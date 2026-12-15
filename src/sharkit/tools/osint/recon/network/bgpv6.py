@@ -29,7 +29,7 @@ def get_json(client: HttpClient, path: str, params: str) -> dict[str, Any]:
 class BGPv6Tool(Tool):
     metadata = ToolMetadata(
         name="bgpv6",
-        description="Look up the BGP origin ASN, prefix and holder for an IP via RIPEstat",
+        description="IP ASN and holder via RIPEstat",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

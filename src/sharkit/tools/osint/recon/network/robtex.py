@@ -17,7 +17,7 @@ ROBTEX_API = "https://freeapi.robtex.com/ipquery"
 class RobtexTool(Tool):
     metadata = ToolMetadata(
         name="robtex",
-        description="Query Robtex for ASN info, routing and passive DNS for an IP",
+        description="Query Robtex passive DNS",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

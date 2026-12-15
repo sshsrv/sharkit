@@ -38,7 +38,7 @@ def normalize_url(raw: str) -> str:
 class PhishCheckTool(Tool):
     metadata = ToolMetadata(
         name="phish_check",
-        description="Check a URL or host against OpenPhish's community phishing feed",
+        description="Check URLs against the OpenPhish feed",
         category="osint.recon.web",
         author="sharkit",
         version="0.1.0",

@@ -15,7 +15,7 @@ from sharkit.tools.base import (
 class BlackbirdTool(Tool):
     metadata = ToolMetadata(
         name="blackbird",
-        description="Blackbird multi-source OSINT aggregation tool",
+        description="Aggregate OSINT from multiple sources",
         category="osint.recon.hybrid",
         author="p1ngul1n0",
         version="0.1.0",

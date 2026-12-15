@@ -287,3 +287,13 @@ def test_get_all_tools_is_cached_until_next_register():
     second = registry.get_all_tools()
     assert second is not first  # invalidated by register_tool
     assert "pkg/cached_two" in second
+
+
+def test_bundled_descriptions_stay_one_line_and_short():
+    from sharkit.tools.loader import build_registry
+
+    for path, tool_class in build_registry().get_all_tools().items():
+        description = tool_class.metadata.description
+        assert description, path
+        assert "\n" not in description, path
+        assert len(description) <= 48, (path, len(description), description)

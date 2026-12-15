@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -73,6 +74,17 @@ class HttpClient:
         response)."""
         return self._request("POST", url, timeout, strict, data=data)
 
+    def post_json(
+        self,
+        url: str,
+        payload: dict[str, Any],
+        timeout: float = DEFAULT_TIMEOUT,
+        *,
+        strict: bool = True,
+    ) -> Response:
+        """POST a JSON body (needed by APIs such as OSV.dev)."""
+        return self._request("POST", url, timeout, strict, json_data=payload)
+
     def close(self) -> None:
         self._client.close()
 
@@ -89,6 +101,7 @@ class HttpClient:
         timeout: float,
         strict: bool = True,
         data: dict[str, str] | None = None,
+        json_data: dict[str, Any] | None = None,
     ) -> Response:
         if timeout <= 0 or timeout > 300:
             raise NetworkError(
@@ -98,7 +111,7 @@ class HttpClient:
         start = time.monotonic()
         try:
             with self._client.stream(
-                method, url, timeout=timeout, data=data
+                method, url, timeout=timeout, data=data, json=json_data
             ) as response:
                 if strict:
                     response.raise_for_status()

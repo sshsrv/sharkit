@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class TheHarvesterTool(Tool):
     metadata = ToolMetadata(
         name="theharvester",
-        description="theHarvester — gather emails, subdomains, and IPs from public sources",
+        description="Harvest emails, subdomains and IPs",
         category="osint.recon.emails",
         author="laramies",
         version="0.1.0",
@@ -38,8 +38,7 @@ class TheHarvesterTool(Tool):
             "source": OptionDefinition(
                 name="source",
                 description=(
-                    'Comma-separated sources or capabilities, e.g. "yahoo,'
-                    'duckduckgo" or "emails,subdomains". Default: "all"'
+                    "Comma-separated sources or capabilities (\"all\" by default)"
                 ),
                 required=False,
                 default="all",

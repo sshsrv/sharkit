@@ -17,7 +17,7 @@ SHODAN_API = "https://internetdb.shodan.io"
 class ShodanInternetDBTool(Tool):
     metadata = ToolMetadata(
         name="shodan_internetdb",
-        description="Query Shodan InternetDB for open ports, hostnames, vulns and CPEs for an IP",
+        description="Check an IP on Shodan InternetDB",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

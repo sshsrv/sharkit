@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class VerifactTool(Tool):
     metadata = ToolMetadata(
         name="verifact",
-        description="Verifact — AI-powered fact-checking for URLs and claims",
+        description="AI fact-check for URLs and claims",
         category="humint.factcheck",
         author="sharkit",
         version="0.1.0",

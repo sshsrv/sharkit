@@ -78,7 +78,7 @@ def candidates(text: str) -> list[str]:
 class PlateEuTool(Tool):
     metadata = ToolMetadata(
         name="plate_eu",
-        description="Identify the country of a European registration plate from its format",
+        description="Identify a European plate's country",
         category="osint.recon.vehicles",
         author="sharkit",
         version="0.1.0",

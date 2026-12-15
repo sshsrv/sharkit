@@ -43,6 +43,58 @@ def _pad(text: str, width: int) -> str:
     return text + " " * max(0, width - _visible_len(text))
 
 
+def truncate_text(text: str, width: int) -> str:
+    """Cut a cell to ``width`` visible columns, appending an ellipsis.
+
+    ANSI escapes are dropped from the truncated text so a colored cell can
+    never leave a half-written escape sequence behind.
+    """
+    if width <= 0:
+        return ""
+    clean = ANSI_RE.sub("", text)
+    if _visible_len(clean) <= width:
+        return text
+    if width == 1:
+        return "…"
+    target = width - 1
+    kept: list[str] = []
+    used = 0
+    for ch in clean:
+        char_width = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        if used + char_width > target:
+            break
+        kept.append(ch)
+        used += char_width
+    return "".join(kept).rstrip() + "…"
+
+
+def _fit_widths(widths: list[int], budget: int) -> list[int]:
+    """Shrink the widest/rightmost columns first until the table fits."""
+    fitted = list(widths)
+    total = sum(fitted) + 2 * max(0, len(fitted) - 1)
+    if total <= budget:
+        return fitted
+
+    excess = total - budget
+    # Keep a readable minimum per column before touching the left columns.
+    minimums = [max(4, min(width, 12)) for width in fitted]
+    for i in reversed(range(len(fitted))):
+        take = min(excess, max(0, fitted[i] - minimums[i]))
+        fitted[i] -= take
+        excess -= take
+        if excess == 0:
+            return fitted
+
+    # Very narrow terminal: even the minimums do not fit.
+    for i in reversed(range(len(fitted))):
+        take = min(excess, max(0, fitted[i] - 1))
+        fitted[i] -= take
+        excess -= take
+        if excess == 0:
+            break
+    return fitted
+
+
 def _center(text: str, width: int) -> str:
     vis = _visible_len(text)
     if vis >= width:
@@ -67,12 +119,13 @@ class Renderer:
         wrap_width: int = 72,
     ) -> None:
         if wrap:
+            width = max(20, min(wrap_width, _term_width() - 4))
             wrapped: list[str] = []
             for para in content.splitlines():
                 if para.strip() == "":
                     wrapped.append("")
                 else:
-                    wrapped.extend(textwrap.wrap(para, wrap_width) or [""])
+                    wrapped.extend(textwrap.wrap(para, width) or [""])
             lines = wrapped
         else:
             lines = content.splitlines()
@@ -182,6 +235,7 @@ class Renderer:
         headers: list[str],
         rows: list[list[str]],
         centered: bool = False,
+        max_width: int | None = None,
     ) -> None:
         col_count = len(headers)
         col_widths = [0] * col_count
@@ -192,11 +246,15 @@ class Renderer:
                 cell = row[i] if i < len(row) else ""
                 col_widths[i] = max(col_widths[i], _visible_len(cell))
 
+        # Box borders ('│ ' and ' │') consume four columns.
+        budget = max_width if max_width is not None else max(24, _term_width() - 4)
+        col_widths = _fit_widths(col_widths, budget)
+
         def fmt_row(cells: list[str]) -> str:
             parts = []
             for i in range(col_count):
                 cell = cells[i] if i < len(cells) else ""
-                parts.append(_pad(cell, col_widths[i]))
+                parts.append(_pad(truncate_text(cell, col_widths[i]), col_widths[i]))
             return "  ".join(parts)
 
         content_lines = [fmt_row(headers)] + [fmt_row(r) for r in rows]

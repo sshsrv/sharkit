@@ -18,7 +18,7 @@ MAX_SOURCES = 25
 class LeakCheckTool(Tool):
     metadata = ToolMetadata(
         name="leak_check",
-        description="Check if an email, username, or hash has been exposed in data breaches",
+        description="Check breaches for a target",
         category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",

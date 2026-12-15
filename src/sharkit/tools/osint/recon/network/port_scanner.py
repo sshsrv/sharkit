@@ -62,7 +62,7 @@ def _parse_ports(spec: str) -> list[int]:
 class PortScannerTool(Tool):
     metadata = ToolMetadata(
         name="port_scanner",
-        description="TCP port scanner with service detection",
+        description="Scan TCP ports and detect services",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

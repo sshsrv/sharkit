@@ -97,8 +97,7 @@ class WaybackContentTool(Tool):
     metadata = ToolMetadata(
         name="wayback_content",
         description=(
-            "Download a Wayback Machine snapshot of a URL and extract its "
-            "text: what a page actually said at a point in time"
+            "Read archived page text"
         ),
         category="osint.recon.web",
         author="sharkit",
@@ -117,8 +116,7 @@ class WaybackContentTool(Tool):
             "timestamp": OptionDefinition(
                 name="timestamp",
                 description=(
-                    "Archive timestamp (YYYYMMDDhhmmss or a prefix); "
-                    "omit to use the latest snapshot"
+                    "Snapshot timestamp (YYYYMMDDhhmmss; latest if omitted)"
                 ),
                 required=False,
             ),

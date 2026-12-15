@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class TruthCheckTool(Tool):
     metadata = ToolMetadata(
         name="truthcheck",
-        description="TruthCheck — verify claims and URLs using LLM-powered fact-checking",
+        description="Fact-check claims and URLs",
         category="humint.factcheck",
         author="sharkit",
         version="0.1.0",

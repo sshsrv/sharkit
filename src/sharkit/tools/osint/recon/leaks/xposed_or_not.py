@@ -18,7 +18,7 @@ MAX_SHOWN = 15
 class XposedOrNotTool(Tool):
     metadata = ToolMetadata(
         name="xposed_or_not",
-        description="Check if an email has been exposed in known data breaches via XposedOrNot",
+        description="Check emails in known data breaches",
         category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",

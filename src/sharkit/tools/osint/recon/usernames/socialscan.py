@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class SocialScanTool(Tool):
     metadata = ToolMetadata(
         name="socialscan",
-        description="Check email/user registration across social media platforms",
+        description="Check social account registration",
         category="osint.recon.usernames",
         author="sharkit",
         version="0.1.0",

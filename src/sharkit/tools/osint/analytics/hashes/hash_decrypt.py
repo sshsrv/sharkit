@@ -26,7 +26,7 @@ VALID_TYPES = ("md5", "sha1", "sha256", "sha512")
 class HashDecryptTool(Tool):
     metadata = ToolMetadata(
         name="hash_decrypt",
-        description="Look up hash decryption results via hash-decrypt.io",
+        description="Look up hashes on hash-decrypt.io",
         category="osint.analytics.hashes",
         author="sharkit",
         version="0.1.0",

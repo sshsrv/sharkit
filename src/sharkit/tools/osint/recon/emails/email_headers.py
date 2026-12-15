@@ -159,9 +159,7 @@ class EmailHeadersTool(Tool):
     metadata = ToolMetadata(
         name="email_headers",
         description=(
-            "Forensic analysis of an .eml file or raw headers: Received hop "
-            "chain, originating IPs, SPF/DKIM/DMARC results and spoofing "
-            "signals. Fully offline."
+            "Analyze .eml headers offline"
         ),
         category="osint.recon.emails",
         author="sharkit",

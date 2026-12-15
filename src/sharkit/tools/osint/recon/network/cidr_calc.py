@@ -85,7 +85,7 @@ def containing_block(
 class CidrCalcTool(Tool):
     metadata = ToolMetadata(
         name="cidr_calc",
-        description="Expand a CIDR block: netmask, hosts, class, reverse zone and subnets",
+        description="Expand a CIDR into subnets/hosts",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

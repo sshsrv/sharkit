@@ -21,7 +21,7 @@ IP_PATTERN = re.compile(
 class OTXQueryTool(Tool):
     metadata = ToolMetadata(
         name="otx_query",
-        description="Query AlienVault OTX for threat intelligence on IPs, domains, and URLs",
+        description="Query AlienVault OTX",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",

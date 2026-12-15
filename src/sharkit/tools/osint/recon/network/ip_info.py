@@ -60,7 +60,7 @@ def _ipwho_lookup(ip: str) -> dict[str, object] | None:
 class IPInfoTool(Tool):
     metadata = ToolMetadata(
         name="ip_info",
-        description="Look up IP address geolocation and network info via ipinfo.io",
+        description="IP geolocation (ipinfo.io)",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",
@@ -78,8 +78,7 @@ class IPInfoTool(Tool):
             "token": OptionDefinition(
                 name="token",
                 description=(
-                    "ipinfo.io API token; falls back to the IPINFO_TOKEN "
-                    "environment variable (raises the free rate limit)"
+                    "ipinfo.io token (or IPINFO_TOKEN env var)"
                 ),
                 required=False,
             ),

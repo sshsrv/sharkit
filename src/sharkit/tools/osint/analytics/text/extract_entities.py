@@ -191,9 +191,7 @@ class ExtractEntitiesTool(Tool):
     metadata = ToolMetadata(
         name="extract_entities",
         description=(
-            "Extract OSINT entities from a text blob (emails, URLs, phones, "
-            "IPs, MACs, coordinates, CVEs, hashes, DNI/IBAN by checksum, "
-            "BTC, @usernames). Fully offline."
+            "Extract IOCs and entities offline"
         ),
         category="osint.analytics.text",
         author="sharkit",

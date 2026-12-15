@@ -7,6 +7,7 @@ Overpass) are exercised manually.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -1141,6 +1142,89 @@ def test_sanction_check_rejects_symbol_only_names(
     result = run("osint/recon/financial/sanction_check", name="---")
     assert not result.success
     assert "letters or digits" in (result.error or "")
+
+
+# --- OSV: package/CVE advisories -----------------------------------------------
+
+
+def _osv_module() -> object:
+    stem = "osint/recon/domains/osv_check"
+    assert load_tool(TOOLS_DIR, stem) is not None
+    module = sys.modules.get("sharkit._dynamic.osv_check")
+    assert module is not None
+    return module
+
+
+def test_osv_check_package_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _osv_module()
+    seen: dict[str, object] = {}
+    payload = json.dumps(
+        {
+            "vulns": [
+                {
+                    "id": "PYSEC-2024-1",
+                    "aliases": ["CVE-2024-1234", "GHSA-abcd-efgh-ijkl"],
+                    "summary": "Example package vulnerability",
+                    "database_specific": {"severity": "HIGH"},
+                    "affected": [
+                        {"ranges": [{"events": [{"introduced": "0"}, {"fixed": "1.2.3"}]}]}
+                    ],
+                }
+            ]
+        }
+    )
+
+    class FakeClient:
+        def __init__(self, *a: object, **k: object) -> None:
+            pass
+
+        def __enter__(self) -> FakeClient:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def post_json(self, url: str, query: dict[str, object], timeout: float = 10) -> Response:
+            seen.update(query)
+            return _response(200, payload)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(mod, "HttpClient", FakeClient)
+    text = body(run("osint/recon/domains/osv_check", target="example", version="1.0"))
+    assert seen["package"] == {"name": "example", "ecosystem": "PyPI", "version": "1.0"}
+    assert "PYSEC-2024-1" in text
+    assert "CVE-2024-1234" in text
+    assert "HIGH" in text
+    assert "fixed=1.2.3" in text
+
+
+def test_osv_check_uses_id_query_for_cve(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _osv_module()
+    seen: dict[str, object] = {}
+
+    class FakeClient:
+        def __init__(self, *a: object, **k: object) -> None:
+            pass
+
+        def __enter__(self) -> FakeClient:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def post_json(self, url: str, query: dict[str, object], timeout: float = 10) -> Response:
+            seen.update(query)
+            return _response(200, '{"vulns": []}')
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(mod, "HttpClient", FakeClient)
+    text = body(run("osint/recon/domains/osv_check", target="cve-2024-1234"))
+    assert seen == {"id": "CVE-2024-1234"}
+    assert "0" in text
 
 
 # --- enrichments: fallbacks and optional sources ------------------------------

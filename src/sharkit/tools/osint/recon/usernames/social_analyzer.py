@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class SocialAnalyzerTool(Tool):
     metadata = ToolMetadata(
         name="social-analyzer",
-        description="Social Analyzer — find profiles across 400+ social networks",
+        description="Find social profiles",
         category="osint.recon.usernames",
         author="qeeqbox",
         version="0.1.0",
@@ -36,8 +36,7 @@ class SocialAnalyzerTool(Tool):
             "timeout": OptionDefinition(
                 name="timeout",
                 description=(
-                    "Delay between site checks in seconds (upstream "
-                    "--timeout; higher values make the scan slower)"
+                    "Delay between site checks, in seconds"
                 ),
                 required=False,
                 default=None,

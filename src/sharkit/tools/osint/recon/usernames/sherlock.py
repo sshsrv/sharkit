@@ -15,7 +15,7 @@ from sharkit.tools.base import (
 class SherlockTool(Tool):
     metadata = ToolMetadata(
         name="sherlock",
-        description="Sherlock — find usernames across 400+ social networks",
+        description="Find usernames on social networks",
         category="osint.recon.usernames",
         author="sherlock-project",
         version="0.1.0",

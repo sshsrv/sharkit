@@ -64,7 +64,7 @@ Example for opencode (`~/.config/opencode/opencode.json`):
 }
 ```
 
-Every tool call returns JSON with `success`, `data` and `error`. Options and defaults come from each tool's metadata, so nothing has to be kept in sync by hand.
+Every tool call returns JSON with `success`, `data` and `error`. Options and defaults come from each tool's metadata, so nothing has to be kept in sync by hand. Two catalog tools help agents explore it without loading every schema: `find_tools` (keyword/category search) and `tool_help` (full options and docs for one tool).
 
 When a call needs an external tool that is not installed, the error tells the agent exactly what to do: `tool_install --action install --name <tool>` (closed catalog of curated specs, no arbitrary shell).
 #
@@ -132,7 +132,7 @@ sharkit run sanction_check --name "Vladimir Putin"  # OFAC SDN + UN consolidated
 - `mac_lookup`, `phish_check` and `username_check` cache their feeds under `~/.config/sharkit/cache` (30 days / 6 hours / 7 days); `--refresh` forces a re-download. All sources are public, unauthenticated endpoints.
 - `jwt_decode` never touches the network and never verifies signatures: it shows what the token claims, flags `alg: none` and expired `exp`, and says plainly that the signature was not checked.
 
-Existing tools picked up new keyless sources too: `cve_search` adds EPSS exploitation probability, CISA's KEV catalogue and GitHub Advisories for CVE ids; `email_security` adds MTA-STS, TLS-RPT and BIMI; `dns_lookup --propagation` compares four DoH resolvers and reports consensus plus DNSSEC AD flags; `bgpv6` reports RPKI origin validation; `ip_info` / `ip_geolocate` fall back to ipwho.is over HTTPS when the primary source fails; `crtsh` falls back to Cert Spotter.
+`osv_check` queries OSV.dev for advisories affecting a package/version or a CVE/GHSA/OSV id (keyless, useful when auditing dependencies). Existing tools picked up new keyless sources too: `cve_search` adds EPSS exploitation probability, CISA's KEV catalogue and GitHub Advisories for CVE ids; `email_security` adds MTA-STS, TLS-RPT and BIMI; `dns_lookup --propagation` compares four DoH resolvers and reports consensus plus DNSSEC AD flags; `bgpv6` reports RPKI origin validation; `ip_info` / `ip_geolocate` fall back to ipwho.is over HTTPS when the primary source fails; `crtsh` falls back to Cert Spotter.
 #
 ### External tools installed on demand
 Fourteen heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `update` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell.

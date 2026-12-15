@@ -1,4 +1,4 @@
-from sharkit.output.renderer import Renderer
+from sharkit.output.renderer import Renderer, _visible_len, truncate_text
 from sharkit.output.theme import PINK, RESET, WHITE
 
 
@@ -59,6 +59,30 @@ def test_renderer_table(capsys):
     assert "bar" in captured.out
     assert "├" in captured.out
     assert "┤" in captured.out
+
+
+def test_truncate_text_keeps_visible_width():
+    assert truncate_text("abcdefgh", 5) == "abcd…"
+    assert _visible_len(truncate_text("abcdefgh", 5)) == 5
+    assert truncate_text("abc", 5) == "abc"
+
+
+def test_table_fits_narrow_terminal(capsys):
+    Renderer().table(
+        "tools",
+        ["Tool", "Installed", "Description"],
+        [
+            [
+                "osint/recon/network/shodan_internetdb",
+                "Yes",
+                "A very long description that would wrap on a narrow terminal",
+            ]
+        ],
+        max_width=50,
+    )
+    out = capsys.readouterr().out
+    assert "…" in out
+    assert all(_visible_len(line) <= 54 for line in out.splitlines())
 
 
 def test_support_creator_builds_links_without_git_suffix(capsys):

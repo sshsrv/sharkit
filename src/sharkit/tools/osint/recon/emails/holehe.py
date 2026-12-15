@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class HoleheTool(Tool):
     metadata = ToolMetadata(
         name="holehe",
-        description="Holehe — check if an email is used on various websites",
+        description="Check email site registrations",
         category="osint.recon.emails",
         author="megadose",
         version="0.1.0",

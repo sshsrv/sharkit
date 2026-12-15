@@ -75,7 +75,7 @@ def _certspotter_rows(domain: str) -> tuple[list[object], str | None]:
 class CrtshTool(Tool):
     metadata = ToolMetadata(
         name="crtsh",
-        description="Enumerate subdomains from Certificate Transparency logs via crt.sh",
+        description="Enumerate subdomains via crt.sh",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
@@ -106,8 +106,7 @@ class CrtshTool(Tool):
             "source": OptionDefinition(
                 name="source",
                 description=(
-                    "CT source: crt.sh, certspotter, or auto "
-                    "(crt.sh first, Cert Spotter when crt.sh fails)"
+                    "CT source: crt.sh, certspotter or auto"
                 ),
                 required=False,
                 default="auto",

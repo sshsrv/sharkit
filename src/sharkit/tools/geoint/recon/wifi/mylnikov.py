@@ -18,7 +18,7 @@ MYLNIKOV_API = "https://api.mylnikov.org/geolocation/wifi"
 class MylnikovTool(Tool):
     metadata = ToolMetadata(
         name="mylnikov",
-        description="Geolocate a WiFi access point by BSSID via the Mylnikov open dataset",
+        description="Geolocate a WiFi BSSID (Mylnikov)",
         category="geoint.recon.wifi",
         author="sharkit",
         version="0.1.0",

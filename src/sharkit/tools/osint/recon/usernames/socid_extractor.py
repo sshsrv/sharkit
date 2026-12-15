@@ -15,7 +15,7 @@ from sharkit.tools.base import (
 class SocidExtractorTool(Tool):
     metadata = ToolMetadata(
         name="socid-extractor",
-        description="socid-extractor — extract account data from social network profiles",
+        description="Extract data from social profiles",
         category="osint.recon.usernames",
         author="soxoj",
         version="0.1.0",
@@ -32,8 +32,7 @@ class SocidExtractorTool(Tool):
             "url": OptionDefinition(
                 name="url",
                 description=(
-                    "URL of the profile/post page to parse "
-                    "(e.g. https://github.com/octocat)"
+                    "Profile or post URL to parse"
                 ),
                 required=True,
             ),

@@ -17,7 +17,7 @@ _NON_DIGITS_RE = re.compile(r"[^0-9]")
 class PostalEsTool(Tool):
     metadata = ToolMetadata(
         name="postal_es",
-        description="Decode a Spanish postal code into province, region and capital zone",
+        description="Decode Spanish postal codes",
         category="osint.recon.addresses",
         author="sharkit",
         version="0.1.0",

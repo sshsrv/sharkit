@@ -71,9 +71,7 @@ class PhoneIntlTool(Tool):
     metadata = ToolMetadata(
         name="phone_intl",
         description=(
-            "Parse an international phone number offline: country, calling "
-            "code, national number, possible lengths and mobile/fixed type "
-            "from ITU numbering data"
+            "Parse international phone numbers"
         ),
         category="osint.recon.phones",
         author="sharkit",
@@ -87,16 +85,14 @@ class PhoneIntlTool(Tool):
             "number": OptionDefinition(
                 name="number",
                 description=(
-                    "Phone number; international format (+CC / 00CC) is "
-                    "preferred, national format needs --country"
+                    "Phone number (+CC preferred; needs country if national)"
                 ),
                 required=True,
             ),
             "country": OptionDefinition(
                 name="country",
                 description=(
-                    "ISO 3166-1 alpha-2 region (e.g. ES) used to interpret a "
-                    "number written in national format"
+                    "ISO country code (e.g. ES) for national numbers"
                 ),
                 required=False,
             ),

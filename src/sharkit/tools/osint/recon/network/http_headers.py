@@ -21,7 +21,7 @@ SECURITY_HEADERS = {
 class HTTPHeadersTool(Tool):
     metadata = ToolMetadata(
         name="http_headers",
-        description="HTTP response header analysis with security checks",
+        description="Analyze HTTP security headers",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

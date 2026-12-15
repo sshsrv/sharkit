@@ -21,7 +21,7 @@ _ALGORITHMS = {32: "md5", 40: "sha1", 64: "sha256"}
 class CIRCLHashlookupTool(Tool):
     metadata = ToolMetadata(
         name="circl_hashlookup",
-        description="Look up file hashes (MD5/SHA1/SHA256) against CIRCL's hashlookup database",
+        description="Look up hashes in CIRCL",
         category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",

@@ -39,7 +39,7 @@ def build_query(raw: str, field: str) -> str:
 class UrlscanSearchTool(Tool):
     metadata = ToolMetadata(
         name="urlscan_search",
-        description="Search past urlscan.io scans for a domain, IP or URL",
+        description="Search past urlscan.io scans",
         category="osint.recon.web",
         author="sharkit",
         version="0.1.0",

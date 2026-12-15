@@ -9,6 +9,7 @@ from typing import Any
 from sharkit import __version__
 from sharkit.commands.base import Command, CommandContext
 from sharkit.exceptions import CommandNotFoundError
+from sharkit.output.renderer import _term_width, truncate_text
 from sharkit.output.theme import BLUE, BOLD, GREEN, PINK, RED, RESET
 from sharkit.tools._external import missing_tool_error
 from sharkit.tools.base import Tool, parse_bool
@@ -579,11 +580,16 @@ class SearchCommand(Command):
         try:
             all_tools = tool_registry.get_all_tools()
             matches = []
+            path_width = min(30, max((len(p) for p in all_tools), default=0))
+            desc_width = max(1, _term_width() - path_width - 6)
             for tool_path, tool_cls in all_tools.items():
                 metadata = tool_cls.metadata
                 searchable = f"{metadata.name} {metadata.description} {metadata.category}".lower()
                 if query in searchable or query in tool_path.lower():
-                    matches.append(f"  {tool_path:<30}{metadata.description}")
+                    matches.append(
+                        f"  {truncate_text(tool_path, path_width):<{path_width}}"
+                        f"{truncate_text(metadata.description, desc_width)}"
+                    )
             if not matches:
                 return f'No tools found matching "{query}".'
             lines = [f"Tools matching \"{query}\":"] + matches

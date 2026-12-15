@@ -16,7 +16,7 @@ from sharkit.tools.base import (
 class HIBPPasswordsTool(Tool):
     metadata = ToolMetadata(
         name="hibp_passwords",
-        description="Check if a password has been exposed in known breaches using k-anonymity",
+        description="Check passwords in breaches",
         category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",

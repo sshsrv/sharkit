@@ -44,8 +44,7 @@ class GeoReverseTool(Tool):
     metadata = ToolMetadata(
         name="geo_reverse",
         description=(
-            "Reverse geocode coordinates to an address via OpenStreetMap "
-            "Nominatim (what is at this lat/lon)"
+            "Reverse geocode coords (Nominatim)"
         ),
         category="geoint.recon.geo",
         author="sharkit",

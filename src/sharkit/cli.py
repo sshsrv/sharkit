@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TextIO
 
 from sharkit.config.paths import get_config_dir
-from sharkit.output.renderer import Renderer
+from sharkit.output.renderer import Renderer, _term_width, truncate_text
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -308,10 +308,18 @@ def _suggest(registry: ToolRegistry, query: str) -> str | None:
 def _print_tool_list(registry: ToolRegistry, stream: TextIO) -> None:
     all_tools = registry.get_all_tools()
     print(f"\nAvailable tools ({len(all_tools)}):", file=stream)
-    width = max((len(p) for p in all_tools), default=0)
+    term = _term_width()
+    path_width = max((len(p) for p in all_tools), default=0)
+    # On narrow terminals leave at least half the line for the description.
+    path_width = max(1, min(path_width, term // 2))
+    desc_width = max(1, term - path_width - 4)
     for path in sorted(all_tools):
         description = all_tools[path].metadata.description
-        print(f"  {path:<{width}}  {description}", file=stream)
+        print(
+            f"  {truncate_text(path, path_width):<{path_width}}  "
+            f"{truncate_text(description, desc_width)}",
+            file=stream,
+        )
 
 
 def _print_general_usage(registry: ToolRegistry | None, stream: TextIO) -> None:
@@ -353,7 +361,12 @@ def _print_tool_help(tool_class: type[Tool], path: str, stream: TextIO) -> None:
             if opt.default is not None:
                 details.append(f"default: {opt.default}")
             suffix = f"  ({'; '.join(details)})" if details else ""
-            print(f"  {flag:<{width}}  {opt.description}{suffix}", file=stream)
+            desc_width = max(1, _term_width() - width - 4)
+            print(
+                f"  {flag:<{width}}  "
+                f"{truncate_text(opt.description + suffix, desc_width)}",
+                file=stream,
+            )
         if any(o.type == "bool" for o in options.values()):
             print(
                 "\n  Note: a bool flag without a value means true; "

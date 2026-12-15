@@ -18,7 +18,7 @@ INTERESTING_PATHS = (
 class RobotsCheckTool(Tool):
     metadata = ToolMetadata(
         name="robots_check",
-        description="Fetch and analyze robots.txt from a target website",
+        description="Fetch and analyze a site's robots.txt",
         category="osint.recon.web",
         author="sharkit",
         version="0.1.0",

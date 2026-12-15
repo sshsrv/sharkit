@@ -167,8 +167,7 @@ class GeoCalcTool(Tool):
     metadata = ToolMetadata(
         name="geo_calc",
         description=(
-            "Offline geodesy: haversine distance, bearing, destination, "
-            "midpoint, bounding box and WGS84 UTM conversion"
+            "Offline distance, bearing and UTM"
         ),
         category="geoint.recon.geo",
         author="sharkit",

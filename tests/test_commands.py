@@ -1,7 +1,12 @@
 import pytest
 
 from sharkit.commands.base import Command, CommandContext
-from sharkit.commands.builtins import BUILTIN_COMMANDS, HistoryCommand, ShowCommand
+from sharkit.commands.builtins import (
+    BUILTIN_COMMANDS,
+    HistoryCommand,
+    SearchCommand,
+    ShowCommand,
+)
 from sharkit.commands.registry import CommandRegistry
 from sharkit.console.completion import CompletionEngine
 from sharkit.tools.base import ToolMetadata
@@ -84,6 +89,22 @@ def test_quit_is_alias_of_exit():
     from sharkit.commands.builtins import ExitCommand
 
     assert "quit" in ExitCommand.aliases
+
+
+def test_search_fits_narrow_terminal(monkeypatch: pytest.MonkeyPatch):
+    from sharkit.commands import builtins
+
+    path = "osint/recon/network/shodan_internetdb"
+    tool = _make_tool(path, "osint.recon.network", "Check an IP on Shodan InternetDB")
+    registry = ToolRegistry()
+    registry.register_tool(tool, path)
+    monkeypatch.setattr(builtins, "_term_width", lambda: 40)
+    context = CommandContext(
+        session={"tool_registry": registry}, tools=[], current_tool=None, output=None
+    )
+    result = SearchCommand().execute(context, ["shodan"])
+    assert result is not None
+    assert all(len(line) <= 36 for line in result.splitlines())
 
 
 def test_builtin_commands_have_required_fields():

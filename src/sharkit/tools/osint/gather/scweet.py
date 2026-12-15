@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class ScweetTool(Tool):
     metadata = ToolMetadata(
         name="scweet",
-        description="Scweet - Twitter/X scraping tool for OSINT research",
+        description="Scrape Twitter/X via Scweet",
         category="osint.gather",
         author="sharkit",
         version="0.1.0",
@@ -39,8 +39,7 @@ class ScweetTool(Tool):
             "auth_token": OptionDefinition(
                 name="auth_token",
                 description=(
-                    "X auth_token cookie of the operator's own account; "
-                    "Scweet cannot scrape without it"
+                    "X auth_token cookie (required by Scweet)"
                 ),
                 required=False,
                 default=None,

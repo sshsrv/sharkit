@@ -91,7 +91,7 @@ def _ghsa_line(client: HttpClient, cve_id: str) -> str | None:
 class CVESearchTool(Tool):
     metadata = ToolMetadata(
         name="cve_search",
-        description="Search CVE vulnerabilities via NIST NVD API",
+        description="Search CVEs in the NVD database",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",

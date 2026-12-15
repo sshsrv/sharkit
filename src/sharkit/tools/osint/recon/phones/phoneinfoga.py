@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class PhoneInfogaTool(Tool):
     metadata = ToolMetadata(
         name="phoneinfoga",
-        description="PhoneInfoga — gather information about phone numbers",
+        description="Gather information about phone numbers",
         category="osint.recon.phones",
         author="sundowndev",
         version="0.1.0",

@@ -18,7 +18,7 @@ MEMPOOL_API = "https://mempool.space/api/address"
 class MempoolTool(Tool):
     metadata = ToolMetadata(
         name="mempool",
-        description="Look up Bitcoin address balance and transaction stats via mempool.space",
+        description="Bitcoin address balance and txs",
         category="osint.analytics.crypto",
         author="sharkit",
         version="0.1.0",

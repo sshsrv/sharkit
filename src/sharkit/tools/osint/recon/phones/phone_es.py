@@ -130,7 +130,7 @@ def province_for(number: str) -> tuple[str, str] | None:
 class PhoneEsTool(Tool):
     metadata = ToolMetadata(
         name="phone_es",
-        description="Classify a Spanish phone number: mobile, landline province or premium rate",
+        description="Classify a Spanish phone number",
         category="osint.recon.phones",
         author="sharkit",
         version="0.1.0",

@@ -22,8 +22,7 @@ class GreyNoiseCheckTool(Tool):
     metadata = ToolMetadata(
         name="greynoise_check",
         description=(
-            "Check whether an IP has been seen scanning the internet "
-            "(GreyNoise community API)"
+            "Check if an IP is scanning"
         ),
         category="osint.recon.network",
         author="sharkit",

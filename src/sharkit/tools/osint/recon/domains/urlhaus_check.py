@@ -27,7 +27,7 @@ def _user_agent() -> str:
 class URLhausCheckTool(Tool):
     metadata = ToolMetadata(
         name="urlhaus_check",
-        description="Check URLs, hosts, or tags against URLhaus threat database",
+        description="Check URLs or hosts against URLhaus",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
@@ -52,9 +52,7 @@ class URLhausCheckTool(Tool):
             "api_key": OptionDefinition(
                 name="api_key",
                 description=(
-                    "Abuse.ch Auth-Key for the URLhaus API (free at "
-                    "https://urlhaus.abuse.ch/api/); falls back to the "
-                    "URLHAUS_AUTH_KEY environment variable"
+                    "URLhaus API key (or URLHAUS_AUTH_KEY env var)"
                 ),
                 required=False,
             ),

@@ -23,7 +23,7 @@ SERVICE_DOWN = (
 class PSBDMPTool(Tool):
     metadata = ToolMetadata(
         name="psbdmp",
-        description="Search for pastes containing a query on Pastebin DMP",
+        description="Search pastes on Pastebin DMP",
         category="osint.recon.leaks",
         author="sharkit",
         version="0.1.0",

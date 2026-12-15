@@ -22,7 +22,7 @@ IPV4_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 class ReverseIPTool(Tool):
     metadata = ToolMetadata(
         name="reverse_ip",
-        description="Find hostnames resolving to an IP address (reverse DNS + passive sources)",
+        description="Find hostnames resolving to an IP",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

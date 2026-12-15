@@ -64,7 +64,7 @@ PROVIDERS = {
 class DNSLookupTool(Tool):
     metadata = ToolMetadata(
         name="dns_lookup",
-        description="DNS record lookup via public DNS-over-HTTPS resolvers, with propagation check",
+        description="Resolve DNS via public DoH",
         category="osint.recon.domains",
         author="sharkit",
         version="0.1.0",
@@ -96,8 +96,7 @@ class DNSLookupTool(Tool):
             "propagation": OptionDefinition(
                 name="propagation",
                 description=(
-                    "Compare answers across all resolvers (uses type A when "
-                    "--type is ALL) and report consensus and DNSSEC AD flags"
+                    "Compare resolvers and report consensus/DNSSEC"
                 ),
                 required=False,
                 default="false",

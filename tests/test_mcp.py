@@ -256,6 +256,47 @@ def test_serialize_payload_huge_non_result_field_stays_valid_json() -> None:
     assert decoded["data"]["result"].endswith("... [truncated]")
 
 
+def test_find_tools_matches_name_path_and_category() -> None:
+    registry = _registry((EchoMcpTool, "recon/echo"), (BoomMcpTool, "recon/boom"))
+    names = mcp_server.tool_paths_by_name(registry)
+    payload = mcp_server.find_tools_payload(registry, names, {"query": "echo"})
+    assert payload["success"] is True
+    assert [item["name"] for item in payload["data"]["tools"]] == ["echo"]
+    assert payload["data"]["tools"][0]["path"] == "recon/echo"
+
+    by_category = mcp_server.find_tools_payload(
+        registry, names, {"category": "testing", "limit": 1}
+    )
+    assert by_category["data"]["count"] == 1
+
+
+def test_find_tools_empty_query_lists_catalog() -> None:
+    registry = _registry((EchoMcpTool, "recon/echo"), (BoomMcpTool, "recon/boom"))
+    names = mcp_server.tool_paths_by_name(registry)
+    payload = mcp_server.find_tools_payload(registry, names, {"limit": 99})
+    assert payload["data"]["count"] == 2
+
+
+def test_tool_help_returns_full_option_docs() -> None:
+    registry = _registry((EchoMcpTool, "recon/echo"))
+    names = mcp_server.tool_paths_by_name(registry)
+    payload = mcp_server.tool_help_payload(registry, names, {"tool": "echo"})
+    assert payload["success"] is True
+    data = payload["data"]
+    assert data["path"] == "recon/echo"
+    assert data["description"] == "Echo the target back"
+    assert data["options"][0]["name"] == "target"
+    assert data["options"][0]["required"] is True
+    assert data["options"][1]["default"] == "fast"
+
+
+def test_tool_help_unknown_tool_is_contained() -> None:
+    registry = _registry((EchoMcpTool, "recon/echo"))
+    payload = mcp_server.tool_help_payload(registry, {}, {"tool": "nope"})
+    assert payload["success"] is False
+    assert "find_tools" in payload["error"]
+
+
 def test_build_server_lists_tools() -> None:
     pytest.importorskip("mcp")
     registry = _registry((EchoMcpTool, "recon/echo"), (BoomMcpTool, "recon/boom"))

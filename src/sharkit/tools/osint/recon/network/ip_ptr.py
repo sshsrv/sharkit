@@ -53,7 +53,7 @@ def query_a(client: HttpClient, name: str) -> list[str]:
 class IpPtrTool(Tool):
     metadata = ToolMetadata(
         name="ip_ptr",
-        description="Reverse DNS (PTR) for an IP with forward-confirmed rDNS",
+        description="Reverse DNS with forward check",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

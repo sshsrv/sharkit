@@ -16,7 +16,7 @@ from sharkit.tools.base import (
 class SSLCheckTool(Tool):
     metadata = ToolMetadata(
         name="ssl_check",
-        description="SSL/TLS certificate information and analysis",
+        description="Inspect an SSL/TLS certificate",
         category="osint.recon.network",
         author="sharkit",
         version="0.1.0",

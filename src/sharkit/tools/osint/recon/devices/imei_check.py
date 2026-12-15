@@ -53,7 +53,7 @@ def luhn_valid(number: str) -> bool:
 class ImeiCheckTool(Tool):
     metadata = ToolMetadata(
         name="imei_check",
-        description="Validate a 15-digit IMEI (Luhn checksum) with TAC/SNR breakdown",
+        description="Validate an IMEI and decode its TAC",
         category="osint.recon.devices",
         author="sharkit",
         version="0.1.0",

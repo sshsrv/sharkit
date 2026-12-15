@@ -35,7 +35,7 @@ def _claim_time(value: object) -> str:
 class JWTDecodeTool(Tool):
     metadata = ToolMetadata(
         name="jwt_decode",
-        description="Decode a JWT header and payload offline (no signature verification)",
+        description="Decode JWT payloads offline",
         category="osint.analytics.text",
         author="sharkit",
         version="0.1.0",

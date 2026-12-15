@@ -15,7 +15,7 @@ from sharkit.tools.base import (
 class MaigretTool(Tool):
     metadata = ToolMetadata(
         name="maigret",
-        description="Maigret — username OSINT across 3000+ sites with recursive checks",
+        description="Find profiles (Maigret)",
         category="osint.recon.usernames",
         author="soxoj",
         version="0.1.0",

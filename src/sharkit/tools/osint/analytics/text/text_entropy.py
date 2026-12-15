@@ -38,7 +38,7 @@ def _classify_entropy(entropy: float) -> str:
 class TextEntropyTool(Tool):
     metadata = ToolMetadata(
         name="text_entropy",
-        description="Shannon entropy calculator for text analysis",
+        description="Measure Shannon entropy of text",
         category="osint.analytics.text",
         author="sharkit",
         version="0.1.0",

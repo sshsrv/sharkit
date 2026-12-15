@@ -111,7 +111,7 @@ def _check_bimi(client: HttpClient, domain: str) -> tuple[bool, str]:
 class EmailSecurityTool(Tool):
     metadata = ToolMetadata(
         name="email_security",
-        description="Email security record checker (SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI)",
+        description="Check SPF, DKIM, DMARC and more",
         category="osint.recon.emails",
         author="sharkit",
         version="0.1.0",
@@ -129,8 +129,7 @@ class EmailSecurityTool(Tool):
             "selector": OptionDefinition(
                 name="selector",
                 description=(
-                    "Extra DKIM selector to try (e.g. s1, mail, microsoft) "
-                    "before the built-in default/selector1/selector2/google/k1"
+                    "Extra DKIM selector to try (e.g. s1, mail)"
                 ),
                 required=False,
             ),

@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class PyahmiaTool(Tool):
     metadata = ToolMetadata(
         name="pyahmia",
-        description="PyAhmia - search and query the Ahmia dark web search engine",
+        description="Search the Ahmia dark web index",
         category="osint.recon.darkweb",
         author="sharkit",
         version="0.1.0",

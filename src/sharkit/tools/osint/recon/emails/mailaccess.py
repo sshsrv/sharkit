@@ -14,7 +14,7 @@ from sharkit.tools.base import (
 class MailAccessTool(Tool):
     metadata = ToolMetadata(
         name="mailaccess",
-        description="MailAccess - email investigation and harvesting tool",
+        description="Investigate emails (MailAccess)",
         category="osint.recon.emails",
         author="sharkit",
         version="0.1.0",

@@ -111,8 +111,7 @@ class UsernameCheckTool(Tool):
     metadata = ToolMetadata(
         name="username_check",
         description=(
-            "Check a username across 600+ sites via the WhatsMyName dataset "
-            "(no install needed)"
+            "Check usernames across 600+ sites"
         ),
         category="osint.recon.usernames",
         author="sharkit",

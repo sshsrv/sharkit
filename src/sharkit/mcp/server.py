@@ -41,13 +41,55 @@ _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9_-]")
 _INSTRUCTIONS = (
     "sharkit exposes OSINT / HUMINT / GEOINT research tools. Every tool call "
     "returns JSON with three keys: success (bool), data (the result, usually "
-    "data.result as text) and error (string or null). Options not provided "
-    "fall back to the tool's declared defaults; check each tool's input schema "
-    "for required options and allowed values. If a tool answers that it is not "
-    "installed, call the tool_install tool (action=install, name=<tool>) to "
-    "install it on demand, then call the tool again; action=list shows the "
-    "closed catalog of installable external tools."
+    "data.result as text) and error (string or null). Use find_tools to locate "
+    "a tool by keyword or category and tool_help to see its full option docs. "
+    "Options not provided fall back to the tool's declared defaults; check each "
+    "tool's input schema for required options and allowed values. If a tool "
+    "answers that it is not installed, call the tool_install tool "
+    "(action=install, name=<tool>) to install it on demand, then call the tool "
+    "again; action=list shows the closed catalog of installable external tools."
 )
+
+# Framework-level tools: they do not live in the registry, but are published
+# alongside it so an agent can explore a large catalog without loading every
+# tool schema into its context first.
+META_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
+    "find_tools": (
+        "Find sharkit tools by keyword or category",
+        {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Keyword matched against name, path and description",
+                },
+                "category": {
+                    "type": "string",
+                    "description": "Limit results to a category, e.g. osint.recon.network",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum results to return (default 20)",
+                    "default": 20,
+                },
+            },
+            "required": [],
+        },
+    ),
+    "tool_help": (
+        "Show a tool's full options and documentation",
+        {
+            "type": "object",
+            "properties": {
+                "tool": {
+                    "type": "string",
+                    "description": "MCP name, full path or short tool name",
+                }
+            },
+            "required": ["tool"],
+        },
+    ),
+}
 
 
 def option_schema(opt: OptionDefinition) -> dict[str, Any]:
@@ -85,22 +127,32 @@ def tool_input_schema(options: dict[str, OptionDefinition]) -> dict[str, Any]:
     }
 
 
+def _tool_slug(path: str, basenames: dict[str, int]) -> str:
+    basename = path.split("/")[-1]
+    name = basename if basenames[basename] == 1 else path.replace("/", "_")
+    return _UNSAFE_NAME_CHARS.sub("_", name)
+
+
+def tool_paths_by_name(registry: ToolRegistry) -> dict[str, str]:
+    """Map each MCP-safe tool name to its registry path."""
+    paths = registry.get_all_tools()
+    basenames: dict[str, int] = {}
+    for path in paths:
+        basename = path.split("/")[-1]
+        basenames[basename] = basenames.get(basename, 0) + 1
+    return {_tool_slug(path, basenames): path for path in paths}
+
+
 def map_tool_names(registry: ToolRegistry) -> dict[str, type[Tool]]:
     """Map MCP-safe tool names to tool classes.
 
     Uses the short name (path basename) when it is unique across the registry
     and falls back to the full path with ``/`` replaced by ``_`` otherwise.
     """
-    basenames: dict[str, int] = {}
-    for path in registry.get_all_tools():
-        basenames[path.split("/")[-1]] = basenames.get(path.split("/")[-1], 0) + 1
-
-    mapping: dict[str, type[Tool]] = {}
-    for path, tool_class in registry.get_all_tools().items():
-        basename = path.split("/")[-1]
-        name = basename if basenames[basename] == 1 else path.replace("/", "_")
-        mapping[_UNSAFE_NAME_CHARS.sub("_", name)] = tool_class
-    return mapping
+    paths = registry.get_all_tools()
+    return {
+        name: paths[path] for name, path in tool_paths_by_name(registry).items()
+    }
 
 
 def normalize_arguments(
@@ -223,29 +275,129 @@ def execute_tool(
     return {"success": result.success, "data": result.data, "error": result.error}
 
 
+def find_tools_payload(
+    registry: ToolRegistry, paths_by_name: dict[str, str], arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Search the catalog without returning every tool schema to the client."""
+    query = str(arguments.get("query") or "").strip().lower()
+    category = str(arguments.get("category") or "").strip().lower()
+    try:
+        limit = max(1, min(int(arguments.get("limit", 20)), 100))
+    except (TypeError, ValueError):
+        limit = 20
+
+    matches: list[dict[str, str]] = []
+    for name, path in sorted(paths_by_name.items()):
+        tool_class = registry.get_tool(path)
+        if tool_class is None:
+            continue
+        meta = tool_class.metadata
+        haystack = f"{name} {path} {meta.name} {meta.description} {meta.category}".lower()
+        if query and query not in haystack:
+            continue
+        if category and category not in f"{meta.category} {path}".lower():
+            continue
+        matches.append(
+            {
+                "name": name,
+                "path": path,
+                "category": meta.category,
+                "description": meta.description,
+            }
+        )
+        if len(matches) >= limit:
+            break
+
+    return {
+        "success": True,
+        "data": {"tools": matches, "count": len(matches)},
+        "error": None,
+    }
+
+
+def tool_help_payload(
+    registry: ToolRegistry, paths_by_name: dict[str, str], arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Return full metadata and option docs for one tool."""
+    key = str(arguments.get("tool") or "").strip()
+    path = paths_by_name.get(key) or key
+    tool_class = registry.get_tool(path)
+    if tool_class is None:
+        candidates = [
+            cls
+            for cls in registry.get_all_tools().values()
+            if cls.metadata.name.lower() == key.lower()
+        ]
+        tool_class = candidates[0] if candidates else None
+        if tool_class is not None:
+            path = registry.get_tool_path(tool_class.metadata.name)
+
+    if tool_class is None:
+        return {
+            "success": False,
+            "data": {},
+            "error": f"Unknown tool: {key or '(empty)'}. Use find_tools to discover tools.",
+        }
+
+    meta = tool_class.metadata
+    options = tool_class().get_options()
+    return {
+        "success": True,
+        "data": {
+            "name": meta.name,
+            "path": path,
+            "description": meta.description,
+            "category": meta.category,
+            "author": meta.author,
+            "version": meta.version,
+            "safety": meta.safety,
+            "installable": meta.install is not None,
+            "options": [
+                {
+                    "name": opt.name,
+                    "description": opt.description,
+                    "required": opt.required,
+                    "default": opt.default,
+                    "type": opt.type,
+                    "choices": opt.choices or [],
+                }
+                for opt in options.values()
+            ],
+        },
+        "error": None,
+    }
+
+
 def build_server(registry: ToolRegistry) -> Server:
     """Build the low-level MCP server exposing every registered tool."""
     from mcp import types as mcp_types
     from mcp.server.lowlevel import Server as LowLevelServer
 
     tools = map_tool_names(registry)
+    paths_by_name = tool_paths_by_name(registry)
 
     async def on_list_tools(
         ctx: ServerRequestContext[Any],
         params: mcp_types.PaginatedRequestParams | None,
     ) -> mcp_types.ListToolsResult:
         listed: list[mcp_types.Tool] = []
+        for name, (description, schema) in sorted(META_TOOLS.items()):
+            listed.append(
+                mcp_types.Tool(
+                    name=name, description=description, input_schema=schema
+                )
+            )
         for name, tool_class in sorted(tools.items()):
             metadata = tool_class.metadata
-            description = metadata.description
+            tool_description = metadata.description
             if metadata.category:
-                description += f" (category: {metadata.category})"
+                tool_description += f" (category: {metadata.category})"
             if metadata.safety != "safe":
-                description += f" [safety: {metadata.safety}]"
+                tool_description += f" [safety: {metadata.safety}]"
             listed.append(
                 mcp_types.Tool(
                     name=name,
-                    description=description,
+                    description=tool_description,
                     input_schema=tool_input_schema(tool_class().get_options()),
                 )
             )
@@ -254,15 +406,23 @@ def build_server(registry: ToolRegistry) -> Server:
     async def on_call_tool(
         ctx: ServerRequestContext[Any], params: mcp_types.CallToolRequestParams
     ) -> mcp_types.CallToolResult:
-        tool_class = tools.get(params.name)
-        if tool_class is None:
-            payload: dict[str, Any] = {
-                "success": False,
-                "data": {},
-                "error": f"Unknown tool: {params.name}",
-            }
+        arguments = params.arguments or {}
+        if params.name == "find_tools":
+            payload: dict[str, Any] = find_tools_payload(
+                registry, paths_by_name, arguments
+            )
+        elif params.name == "tool_help":
+            payload = tool_help_payload(registry, paths_by_name, arguments)
         else:
-            payload = execute_tool(tool_class, params.arguments or {})
+            tool_class = tools.get(params.name)
+            if tool_class is None:
+                payload = {
+                    "success": False,
+                    "data": {},
+                    "error": f"Unknown tool: {params.name}",
+                }
+            else:
+                payload = execute_tool(tool_class, arguments)
 
         text = serialize_payload(payload)
 

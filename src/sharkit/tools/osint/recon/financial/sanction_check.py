@@ -143,8 +143,7 @@ class SanctionCheckTool(Tool):
     metadata = ToolMetadata(
         name="sanction_check",
         description=(
-            "Screen a name against the OFAC SDN and UN sanctions lists "
-            "(local matching, public government data)"
+            "Screen names on sanctions lists"
         ),
         category="osint.recon.financial",
         author="sharkit",

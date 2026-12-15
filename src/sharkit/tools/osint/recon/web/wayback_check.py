@@ -17,7 +17,7 @@ CDX_API = "https://web.archive.org/cdx/search/cdx"
 class WaybackCheckTool(Tool):
     metadata = ToolMetadata(
         name="wayback_check",
-        description="Check Wayback Machine for historical snapshots of a URL",
+        description="Find Wayback snapshots of a URL",
         category="osint.recon.web",
         author="sharkit",
         version="0.1.0",
