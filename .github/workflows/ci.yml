@@ -46,4 +46,4 @@ jobs:
         run: |
           uv build
           whl=$(ls dist/*.whl)
-          uv run --isolated --no-project --with "$whl" python scripts/smoke.py
+          uv run --isolated --no-project --with "$whl" python tests/smoke.py
