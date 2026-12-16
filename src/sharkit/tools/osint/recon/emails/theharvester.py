@@ -26,6 +26,11 @@ class TheHarvesterTool(Tool):
             # real package and declares the theHarvester console script.
             pip_install_repo=True,
         ),
+        examples=[
+            "sharkit run theharvester --domain example.com",
+            "sharkit run theharvester --domain example.com --limit example",
+        ],
+        tags=["email", "domain", "harvest", "subdomains"],
     )
 
     def __init__(self) -> None:

@@ -23,6 +23,11 @@ class WaybackCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E67E22",
+        examples=[
+            "sharkit run wayback_check --url https://example.com",
+            "sharkit run wayback_check --url https://example.com --limit example",
+        ],
+        tags=["wayback", "archive", "snapshots", "historical"],
     )
 
     def __init__(self) -> None:

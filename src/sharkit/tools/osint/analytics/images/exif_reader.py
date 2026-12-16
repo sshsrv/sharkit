@@ -73,6 +73,8 @@ class EXIFReaderTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#27AE60",
+        examples=["sharkit run exif_reader --file /tmp/sample.txt"],
+        tags=["exif", "metadata", "image", "photo"],
     )
 
     def __init__(self) -> None:

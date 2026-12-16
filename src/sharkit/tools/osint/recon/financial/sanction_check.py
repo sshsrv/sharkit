@@ -150,6 +150,11 @@ class SanctionCheckTool(Tool):
         version="0.1.0",
         safety="moderate",
         color="#8E44AD",
+        examples=[
+            "sharkit run sanction_check --name alice",
+            "sharkit run sanction_check --name alice --source ofac",
+        ],
+        tags=["sanctions", "ofac", "watchlist", "compliance"],
     )
 
     def __init__(self) -> None:

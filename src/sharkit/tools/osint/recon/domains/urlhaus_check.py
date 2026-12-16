@@ -33,6 +33,11 @@ class URLhausCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=[
+            "sharkit run urlhaus_check --query example",
+            "sharkit run urlhaus_check --query example --mode host",
+        ],
+        tags=["malware", "url", "threat-intel", "abuse"],
     )
 
     def __init__(self) -> None:

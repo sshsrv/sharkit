@@ -27,6 +27,11 @@ class HTTPHeadersTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#1ABC9C",
+        examples=[
+            "sharkit run http_headers --url https://example.com",
+            "sharkit run http_headers --url https://example.com --method GET",
+        ],
+        tags=["headers", "http", "security-headers", "web"],
     )
 
     def __init__(self) -> None:

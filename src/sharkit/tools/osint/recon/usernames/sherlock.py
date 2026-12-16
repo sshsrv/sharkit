@@ -24,7 +24,10 @@ class SherlockTool(Tool):
         install=ToolInstallSpec(
             git_url="https://github.com/sherlock-project/sherlock.git",
             pip_args=["sherlock-project"],
+            ref="a38ba54fda799cd786a2ab67a50143e1a63169e6",
         ),
+        examples=["sharkit run sherlock --username alice"],
+        tags=["username", "social", "profiles", "accounts"],
     )
 
     def __init__(self) -> None:

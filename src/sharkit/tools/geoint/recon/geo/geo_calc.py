@@ -174,6 +174,11 @@ class GeoCalcTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=[
+            "sharkit run geo_calc --lat 40.4168 --lon -3.7038 --lat2 41.3874 --lon2 2.1686",
+            "sharkit run geo_calc --action bearing --lat 40.4 --lon -3.7 --lat2 41.4 --lon2 2.16",
+        ],
+        tags=["distance", "bearing", "coordinates", "geodesic"],
     )
 
     def __init__(self) -> None:

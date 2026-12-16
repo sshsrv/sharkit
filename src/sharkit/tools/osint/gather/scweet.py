@@ -21,6 +21,11 @@ class ScweetTool(Tool):
         safety="safe",
         color="#1ABC9C",
         install=ToolInstallSpec(git_url=None, pip_args=["Scweet"]),
+        examples=[
+            "sharkit run scweet --query example",
+            "sharkit run scweet --query example --limit example",
+        ],
+        tags=["twitter", "x", "scrape", "social"],
     )
 
     def __init__(self) -> None:

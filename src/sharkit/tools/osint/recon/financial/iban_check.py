@@ -67,6 +67,8 @@ class IbanCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run iban_check --iban ES9121000418450200051332"],
+        tags=["iban", "bank", "financial", "validation"],
     )
 
     def __init__(self) -> None:

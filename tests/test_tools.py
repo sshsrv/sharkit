@@ -297,3 +297,32 @@ def test_bundled_descriptions_stay_one_line_and_short():
         assert description, path
         assert "\n" not in description, path
         assert len(description) <= 48, (path, len(description), description)
+
+def test_all_bundled_tools_have_examples_and_tags():
+    from sharkit.tools.loader import build_registry
+
+    for path, tool_class in build_registry().get_all_tools().items():
+        meta = tool_class.metadata
+        assert meta.examples, f"{path}: missing examples"
+        assert meta.tags, f"{path}: missing tags"
+        assert 1 <= len(meta.examples) <= 2, f"{path}: bad examples count"
+        for ex in meta.examples:
+            assert ex.startswith("sharkit run "), f"{path}: bad example: {ex!r}"
+            assert len(ex) <= 110, f"{path}: example too long ({len(ex)}): {ex!r}"
+        assert 2 <= len(meta.tags) <= 5, f"{path}: bad tags count: {meta.tags!r}"
+        assert len(meta.tags) == len(set(meta.tags)), f"{path}: duplicate tags: {meta.tags!r}"
+        assert all(t == t.strip() and t == t.lower() for t in meta.tags), (
+            f"{path}: tags must be lowercase/trimmed: {meta.tags!r}"
+        )
+        assert len(meta.description) <= 48, f"{path}: description too long"
+
+
+def test_cli_tool_help_prints_examples_section(capsys):
+    from sharkit import cli
+    from sharkit.tools.loader import default_tools_dir
+
+    code = cli.run(["ip_info", "--help"], tools_dir=default_tools_dir())
+    out = capsys.readouterr().out
+    assert code == cli.EXIT_OK
+    assert "Examples:" in out
+    assert "sharkit run ip_info" in out

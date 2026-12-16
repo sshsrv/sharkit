@@ -68,6 +68,8 @@ class IpRdapTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run ip_rdap --target 1.1.1.1"],
+        tags=["rdap", "whois", "registry", "ip"],
     )
 
     def __init__(self) -> None:

@@ -22,7 +22,7 @@
 - Tools are discovered automatically from `src/sharkit/tools/`.
 - One-shot mode: `sharkit run <tool> --option value` runs a tool and exits, with `--json` for scripts and CI.
 - MCP server: `sharkit mcp` exposes every tool to MCP clients (opencode, and any agent you point at it).
-- External tools install on demand: `tool_install` drives a closed catalog of curated specs (clone + venv, install the checkout itself, or fetch a prebuilt release — no arbitrary shell).
+- External tools install on demand: `tool_install` drives a closed catalog of curated specs (clone + venv, install the checkout itself, or fetch a prebuilt release — no arbitrary shell), with pinned refs/digest verification for supported specs.
 - `sharkit --version` shows the exact build you have, dev pre-releases included.
 - Shell completion for bash, zsh and fish, covering tool names, flags and option values.
 - State lives in `~/.config/sharkit` and runs fine on Termux / Android.
@@ -64,7 +64,20 @@ Example for opencode (`~/.config/opencode/opencode.json`):
 }
 ```
 
-Every tool call returns JSON with `success`, `data` and `error`. Options and defaults come from each tool's metadata, so nothing has to be kept in sync by hand. Two catalog tools help agents explore it without loading every schema: `find_tools` (keyword/category search) and `tool_help` (full options and docs for one tool).
+Every tool call returns JSON with `success`, `data` and `error`. Options and defaults come from each tool's metadata, so nothing has to be kept in sync by hand. Two catalog tools help agents explore it without loading every schema: `find_tools` (keyword/category/tag search) and `tool_help` (full options, docs, examples and tags for one tool).
+
+High-value tools also return structured fields alongside `data.result` (for example `data.items` / `data.count` in `cve_search`, `osv_check`, `dns_lookup`, `whois_lookup` and `email_headers`), so agents can consume JSON without parsing text.
+
+MCP resources expose read-only docs under `sharkit://`: `sharkit://categories`, `sharkit://tools/<name>` and recipes like `sharkit://recipes/domain` or `sharkit://recipes/dependencies`.
+
+Optional policy (`~/.config/sharkit/policy.toml`) can hide tools from MCP:
+
+```toml
+[tools]
+deny = ["port_scanner"]
+# allow = ["ip_info", "dns_lookup"]
+max_safety = "moderate" # safe | moderate | dangerous
+```
 
 When a call needs an external tool that is not installed, the error tells the agent exactly what to do: `tool_install --action install --name <tool>` (closed catalog of curated specs, no arbitrary shell).
 #
@@ -135,10 +148,10 @@ sharkit run sanction_check --name "Vladimir Putin"  # OFAC SDN + UN consolidated
 `osv_check` queries OSV.dev for advisories affecting a package/version or a CVE/GHSA/OSV id (keyless, useful when auditing dependencies). Existing tools picked up new keyless sources too: `cve_search` adds EPSS exploitation probability, CISA's KEV catalogue and GitHub Advisories for CVE ids; `email_security` adds MTA-STS, TLS-RPT and BIMI; `dns_lookup --propagation` compares four DoH resolvers and reports consensus plus DNSSEC AD flags; `bgpv6` reports RPKI origin validation; `ip_info` / `ip_geolocate` fall back to ipwho.is over HTTPS when the primary source fails; `crtsh` falls back to Cert Spotter.
 #
 ### External tools installed on demand
-Fourteen heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `update` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell.
+Heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `status` / `update` / `verify` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell. Pinned specs record a ref/SHA-256 and can be verified locally.
 
 ```bash
-sharkit run tool_install --action list                 # 14 tools, install state per tool
+sharkit run tool_install --action list                 # catalog, install state per tool
 sharkit run tool_install --action install --name maigret
 ```
 

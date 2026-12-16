@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from sharkit import __version__
 from sharkit.config.paths import get_config_dir
+from sharkit.config.policy import ToolPolicy, load_policy
+from sharkit.mcp.resources import RECIPES, resource_document
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -42,7 +44,9 @@ _INSTRUCTIONS = (
     "sharkit exposes OSINT / HUMINT / GEOINT research tools. Every tool call "
     "returns JSON with three keys: success (bool), data (the result, usually "
     "data.result as text) and error (string or null). Use find_tools to locate "
-    "a tool by keyword or category and tool_help to see its full option docs. "
+    "a tool by keyword or category and tool_help to see its full option docs, "
+    "examples and tags. MCP resources publish category lists, per-tool docs and "
+    "investigation recipes under sharkit://. "
     "Options not provided fall back to the tool's declared defaults; check each "
     "tool's input schema for required options and allowed values. If a tool "
     "answers that it is not installed, call the tool_install tool "
@@ -286,13 +290,15 @@ def find_tools_payload(
     except (TypeError, ValueError):
         limit = 20
 
-    matches: list[dict[str, str]] = []
+    matches: list[dict[str, Any]] = []
     for name, path in sorted(paths_by_name.items()):
         tool_class = registry.get_tool(path)
         if tool_class is None:
             continue
         meta = tool_class.metadata
-        haystack = f"{name} {path} {meta.name} {meta.description} {meta.category}".lower()
+        haystack = " ".join(
+            [name, path, meta.name, meta.description, meta.category, *meta.tags]
+        ).lower()
         if query and query not in haystack:
             continue
         if category and category not in f"{meta.category} {path}".lower():
@@ -303,6 +309,7 @@ def find_tools_payload(
                 "path": path,
                 "category": meta.category,
                 "description": meta.description,
+                "tags": list(meta.tags),
             }
         )
         if len(matches) >= limit:
@@ -320,17 +327,22 @@ def tool_help_payload(
 ) -> dict[str, Any]:
     """Return full metadata and option docs for one tool."""
     key = str(arguments.get("tool") or "").strip()
-    path = paths_by_name.get(key) or key
-    tool_class = registry.get_tool(path)
-    if tool_class is None:
+    # Only tools visible under their MCP name may be inspected: a denied tool
+    # must not leak through tool_help even if it is still in the registry.
+    path = paths_by_name.get(key)
+    if path is None and key in paths_by_name.values():
+        path = key
+    if path is None:
         candidates = [
             cls
             for cls in registry.get_all_tools().values()
             if cls.metadata.name.lower() == key.lower()
         ]
-        tool_class = candidates[0] if candidates else None
-        if tool_class is not None:
-            path = registry.get_tool_path(tool_class.metadata.name)
+        if candidates:
+            candidate_path = registry.get_tool_path(candidates[0].metadata.name)
+            if candidate_path in paths_by_name.values():
+                path = candidate_path
+    tool_class = registry.get_tool(path) if path is not None else None
 
     if tool_class is None:
         return {
@@ -352,6 +364,8 @@ def tool_help_payload(
             "version": meta.version,
             "safety": meta.safety,
             "installable": meta.install is not None,
+            "tags": meta.tags,
+            "examples": meta.examples,
             "options": [
                 {
                     "name": opt.name,
@@ -368,13 +382,30 @@ def tool_help_payload(
     }
 
 
-def build_server(registry: ToolRegistry) -> Server:
-    """Build the low-level MCP server exposing every registered tool."""
+def build_server(registry: ToolRegistry, policy: ToolPolicy | None = None) -> Server:
+    """Build the low-level MCP server exposing the registered tools.
+
+    ``policy`` hides tools from ``tools/list``, ``find_tools``, ``tool_help``,
+    resource documents and ``tools/call``. The default policy shows every
+    tool up to ``moderate`` safety.
+    """
     from mcp import types as mcp_types
     from mcp.server.lowlevel import Server as LowLevelServer
 
-    tools = map_tool_names(registry)
-    paths_by_name = tool_paths_by_name(registry)
+    policy = policy or ToolPolicy()
+    all_tools = map_tool_names(registry)
+    all_paths = tool_paths_by_name(registry)
+
+    # Keep tools and paths consistent: a denied tool must disappear from every
+    # discovery surface, not just from the tools/list response.
+    tools: dict[str, type[Tool]] = {}
+    paths_by_name: dict[str, str] = {}
+    for name, path in sorted(all_paths.items()):
+        metadata = all_tools[name].metadata
+        if not policy.allows(metadata.safety, name, path, metadata.name):
+            continue
+        tools[name] = all_tools[name]
+        paths_by_name[name] = path
 
     async def on_list_tools(
         ctx: ServerRequestContext[Any],
@@ -431,6 +462,58 @@ def build_server(registry: ToolRegistry) -> Server:
             is_error=not payload.get("success", False),
         )
 
+    async def on_list_resources(
+        ctx: ServerRequestContext[Any],
+        params: mcp_types.PaginatedRequestParams | None,
+    ) -> mcp_types.ListResourcesResult:
+        listed: list[mcp_types.Resource] = [
+            mcp_types.Resource(
+                uri="sharkit://categories",
+                name="sharkit categories",
+                description="Visible sharkit tools grouped by category",
+                mime_type="text/markdown",
+            )
+        ]
+        for key in sorted(RECIPES):
+            listed.append(
+                mcp_types.Resource(
+                    uri=f"sharkit://recipes/{key}",
+                    name=f"recipe: {key}",
+                    description=f"Investigation recipe: {key}",
+                    mime_type="text/markdown",
+                )
+            )
+        return mcp_types.ListResourcesResult(resources=listed)
+
+    async def on_list_resource_templates(
+        ctx: ServerRequestContext[Any],
+        params: mcp_types.PaginatedRequestParams | None,
+    ) -> mcp_types.ListResourceTemplatesResult:
+        return mcp_types.ListResourceTemplatesResult(
+            resource_templates=[
+                mcp_types.ResourceTemplate(
+                    uri_template="sharkit://tools/{name}",
+                    name="tool documentation",
+                    description="Full documentation for one visible sharkit tool",
+                    mime_type="text/markdown",
+                )
+            ]
+        )
+
+    async def on_read_resource(
+        ctx: ServerRequestContext[Any], params: mcp_types.ReadResourceRequestParams
+    ) -> mcp_types.ReadResourceResult:
+        document = resource_document(params.uri, registry, paths_by_name)
+        if document is None:
+            raise ValueError(f"Unknown resource: {params.uri}")
+        return mcp_types.ReadResourceResult(
+            contents=[
+                mcp_types.TextResourceContents(
+                    uri=params.uri, mime_type="text/markdown", text=document
+                )
+            ]
+        )
+
     return LowLevelServer(
         SERVER_NAME,
         version=__version__,
@@ -438,6 +521,9 @@ def build_server(registry: ToolRegistry) -> Server:
         instructions=_INSTRUCTIONS,
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,
+        on_list_resources=on_list_resources,
+        on_list_resource_templates=on_list_resource_templates,
+        on_read_resource=on_read_resource,
     )
 
 
@@ -461,7 +547,13 @@ def serve(args: list[str] | None = None) -> int:
         )
         return 1
 
-    server = build_server(build_registry())
+    try:
+        policy = load_policy(get_config_dir())
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    server = build_server(build_registry(), policy)
 
     async def _run() -> None:
         async with stdio_server() as (read_stream, write_stream):

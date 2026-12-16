@@ -24,6 +24,8 @@ class SocialAnalyzerTool(Tool):
             git_url="https://github.com/qeeqbox/social-analyzer.git",
             pip_args=["social-analyzer"],
         ),
+        examples=["sharkit run social-analyzer --username alice"],
+        tags=["social-analyzer", "usernames"],
     )
 
     def __init__(self) -> None:

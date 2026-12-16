@@ -21,6 +21,11 @@ class MailAccessTool(Tool):
         safety="safe",
         color="#F39C12",
         install=ToolInstallSpec(git_url=None, pip_args=["mailaccess"]),
+        examples=[
+            "sharkit run mailaccess --email user@example.com",
+            "sharkit run mailaccess --email user@example.com --mode harvest",
+        ],
+        tags=["email", "login", "access", "credentials"],
     )
 
     def __init__(self) -> None:

@@ -27,6 +27,11 @@ class OTXQueryTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#1ABC9C",
+        examples=[
+            "sharkit run otx_query --indicator https://example.com",
+            "sharkit run otx_query --indicator https://example.com --type ip",
+        ],
+        tags=["threat-intel", "otx", "ioc", "alienvault"],
     )
 
     def __init__(self) -> None:

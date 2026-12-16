@@ -26,6 +26,8 @@ class BlackbirdTool(Tool):
             requirements_file="requirements.txt",
             entry="blackbird.py",
         ),
+        examples=["sharkit run blackbird --type username --query example"],
+        tags=["username", "osint", "search", "profiles"],
     )
 
     def __init__(self) -> None:

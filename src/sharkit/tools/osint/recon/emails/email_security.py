@@ -117,6 +117,8 @@ class EmailSecurityTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#FFD700",
+        examples=["sharkit run email_security --domain example.com"],
+        tags=["email", "spf", "dkim", "dmarc"],
     )
 
     def __init__(self) -> None:

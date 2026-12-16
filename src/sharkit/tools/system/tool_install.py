@@ -8,7 +8,7 @@ from sharkit.tools.base import (
     ToolMetadata,
 )
 
-ACTIONS = ("install", "list", "status", "update", "uninstall")
+ACTIONS = ("install", "list", "status", "update", "uninstall", "verify")
 
 
 def _external_catalog() -> dict[str, ToolMetadata]:
@@ -42,6 +42,11 @@ class ToolInstallTool(Tool):
         version="0.1.0",
         safety="moderate",
         color="#F39C12",
+        examples=[
+            "sharkit run tool_install --action list",
+            "sharkit run tool_install --action install --name sherlock",
+        ],
+        tags=["install", "external", "setup", "verify"],
     )
 
     def __init__(self) -> None:
@@ -55,8 +60,8 @@ class ToolInstallTool(Tool):
             "action": OptionDefinition(
                 name="action",
                 description=(
-                    "What to do: install (default), list, status, update "
-                    "or uninstall"
+                    "What to do: install (default), list, status, update, "
+                    "uninstall or verify"
                 ),
                 required=False,
                 default="install",
@@ -138,6 +143,20 @@ class ToolInstallTool(Tool):
                     "name": tool_name,
                     "installed": installed,
                 },
+            )
+
+        if action == "verify":
+            ok, message = manager.verify(tool_name, spec)
+            return Result(
+                success=ok,
+                data={
+                    "result": message,
+                    "name": tool_name,
+                    "action": action,
+                    "installed": manager.is_installed(tool_name),
+                    "verified": ok,
+                },
+                error=None if ok else message,
             )
 
         if action == "install" and manager.is_installed(tool_name):

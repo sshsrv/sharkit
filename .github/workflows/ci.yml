@@ -40,3 +40,10 @@ jobs:
 
       - name: Test (pytest)
         run: uv run pytest -q
+
+      - name: Build and smoke-test wheel
+        if: matrix.python-version == '3.13'
+        run: |
+          uv build
+          whl=$(ls dist/*.whl)
+          uv run --isolated --no-project --with "$whl" python scripts/smoke.py

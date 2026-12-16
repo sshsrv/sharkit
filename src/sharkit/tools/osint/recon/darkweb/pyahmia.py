@@ -21,6 +21,8 @@ class PyahmiaTool(Tool):
         safety="moderate",
         color="#9B59B6",
         install=ToolInstallSpec(git_url=None, pip_args=["pyahmia"]),
+        examples=["sharkit run pyahmia --query example"],
+        tags=["darkweb", "onion", "tor", "ahmia"],
     )
 
     def __init__(self) -> None:

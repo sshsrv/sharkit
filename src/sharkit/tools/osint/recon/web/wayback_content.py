@@ -104,6 +104,11 @@ class WaybackContentTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E67E22",
+        examples=[
+            "sharkit run wayback_content --url https://example.com",
+            "sharkit run wayback_content --url https://example.com --max-chars 2000",
+        ],
+        tags=["wayback", "archive", "content", "snapshots"],
     )
 
     def __init__(self) -> None:

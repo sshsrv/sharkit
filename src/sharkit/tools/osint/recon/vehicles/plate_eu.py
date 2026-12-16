@@ -84,6 +84,8 @@ class PlateEuTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#3498DB",
+        examples=["sharkit run plate_eu --plate 1234BCD"],
+        tags=["vehicle", "license-plate", "europe", "plate"],
     )
 
     def __init__(self) -> None:

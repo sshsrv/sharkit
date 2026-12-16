@@ -29,6 +29,8 @@ class PSBDMPTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#1ABC9C",
+        examples=["sharkit run psbdmp --query example"],
+        tags=["paste", "leak", "pastebin", "dump"],
     )
 
     def __init__(self) -> None:

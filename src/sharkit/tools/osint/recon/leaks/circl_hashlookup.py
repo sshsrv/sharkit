@@ -27,6 +27,8 @@ class CIRCLHashlookupTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#3498DB",
+        examples=["sharkit run circl_hashlookup --hash 5f4dcc3b5aa765d61d8327deb882cf99"],
+        tags=["hash", "malware", "circl", "lookup"],
     )
 
     def __init__(self) -> None:

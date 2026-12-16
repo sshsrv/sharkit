@@ -24,6 +24,8 @@ class HoleheTool(Tool):
             git_url="https://github.com/megadose/holehe.git",
             pip_args=["holehe"],
         ),
+        examples=["sharkit run holehe --email user@example.com"],
+        tags=["email", "accounts", "registration", "social"],
     )
 
     def __init__(self) -> None:

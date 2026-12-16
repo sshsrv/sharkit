@@ -66,6 +66,8 @@ class IPInfoTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#3498DB",
+        examples=["sharkit run ip_info --ip 1.1.1.1", "sharkit run ip_info --ip me"],
+        tags=["geoip", "asn", "location", "ip"],
     )
 
     def __init__(self) -> None:

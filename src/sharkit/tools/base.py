@@ -108,6 +108,10 @@ class ToolInstallSpec:
     pip_install_repo: bool = False
     release_url: str | None = None
     release_bin: str | None = None
+    # Pin the checkout to a tag/branch/commit and verify release archives by
+    # digest. Neither is set for legacy specs, which keeps updates working.
+    ref: str | None = None
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,8 @@ class ToolMetadata:
     safety: str = "safe"
     install: ToolInstallSpec | None = None
     color: str | None = None
+    examples: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

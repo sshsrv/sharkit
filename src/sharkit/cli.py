@@ -342,6 +342,11 @@ def _print_tool_help(tool_class: type[Tool], path: str, stream: TextIO) -> None:
     print(f"Usage: sharkit run {path} [options] [--json]", file=stream)
     print(file=stream)
     print(metadata.description, file=stream)
+    if metadata.examples:
+        print("\nExamples:", file=stream)
+        width = max(1, _term_width() - 4)
+        for example in metadata.examples:
+            print(f"  {truncate_text(example, width)}", file=stream)
     print(f"Category: {metadata.category}", file=stream)
     if metadata.safety != "safe":
         print(f"Safety:   {metadata.safety}", file=stream)

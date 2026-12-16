@@ -91,6 +91,8 @@ class CidrCalcTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#34495E",
+        examples=["sharkit run cidr_calc --cidr 192.168.1.0/24"],
+        tags=["cidr", "subnet", "netmask", "ip-range"],
     )
 
     def __init__(self) -> None:

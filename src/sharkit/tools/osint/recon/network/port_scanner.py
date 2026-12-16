@@ -68,6 +68,8 @@ class PortScannerTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=["sharkit run port_scanner --host 1.1.1.1 --ports 22,80,443"],
+        tags=["nmap", "scan", "open-ports", "network"],
     )
 
     def __init__(self) -> None:

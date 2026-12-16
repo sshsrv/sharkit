@@ -22,6 +22,8 @@ class HIBPPasswordsTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#F39C12",
+        examples=["sharkit run hibp_passwords --password password123"],
+        tags=["password", "breach", "pwned", "hibp"],
     )
 
     def __init__(self) -> None:

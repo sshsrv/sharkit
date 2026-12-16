@@ -70,6 +70,11 @@ class DNSLookupTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#4A9EFF",
+        examples=[
+            "sharkit run dns_lookup --domain example.com --type A",
+            "sharkit run dns_lookup --domain example.com --type MX",
+        ],
+        tags=["dns", "records", "resolve", "nameserver"],
     )
 
     def __init__(self) -> None:
@@ -175,6 +180,8 @@ class DNSLookupTool(Tool):
                 data={
                     "result": f"Every resolver failed for {domain} ({rtype}).",
                     "consensus": False,
+                    "items": [],
+                    "count": 0,
                 },
             )
 
@@ -204,9 +211,23 @@ class DNSLookupTool(Tool):
         else:
             lines.append("DNSSEC: no resolver reported a validated (AD) answer.")
 
+        items = [
+            {
+                "resolver": name,
+                "answers": values,
+                "dnssec_validated": ad,
+                "error": error,
+            }
+            for name, values, ad, error in rows
+        ]
         return Result(
             success=True,
-            data={"result": "\n".join(lines), "consensus": consensus},
+            data={
+                "result": "\n".join(lines),
+                "consensus": consensus,
+                "items": items,
+                "count": len(items),
+            },
         )
 
     def execute(self, context: ExecutionContext) -> Result:
@@ -259,13 +280,17 @@ class DNSLookupTool(Tool):
                 msg += f" (status {worst_status}) for {domain}."
                 return Result(
                     success=True,
-                    data={"result": msg},
+                    data={"result": msg, "items": [], "count": 0},
                 )
 
         if not all_answers:
             return Result(
                 success=True,
-                data={"result": f"No {record_type} records found for {domain}."},
+                data={
+                    "result": f"No {record_type} records found for {domain}.",
+                    "items": [],
+                    "count": 0,
+                },
             )
 
         # Deduplicate answers (Cloudflare ALL queries may overlap)
@@ -278,6 +303,7 @@ class DNSLookupTool(Tool):
                 unique.append(ans)
 
         lines: list[str] = []
+        items: list[dict[str, Any]] = []
         for ans in unique:
             name = ans.get("name", "?").rstrip(".")
             ttl = ans.get("TTL", "?")
@@ -285,7 +311,22 @@ class DNSLookupTool(Tool):
             rtype = DNS_RECORD_NAMES.get(rtype_num, str(rtype_num))
             rdata = ans.get("data", "?")
             lines.append(f"  {name}  {rtype:<8}  TTL={ttl}  {rdata}")
+            items.append(
+                {
+                    "name": name,
+                    "type": rtype,
+                    "value": rdata,
+                    "ttl": ttl,
+                }
+            )
 
         header = f"{record_type} records for {domain} ({provider})"
         result_text = header + "\n" + "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={
+                "result": result_text,
+                "items": items,
+                "count": len(items),
+            },
+        )

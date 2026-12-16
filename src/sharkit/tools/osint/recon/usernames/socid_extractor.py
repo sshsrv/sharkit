@@ -25,6 +25,8 @@ class SocidExtractorTool(Tool):
             git_url="https://github.com/soxoj/socid-extractor.git",
             pip_args=["socid-extractor"],
         ),
+        examples=["sharkit run socid-extractor --url https://example.com"],
+        tags=["socid-extractor", "usernames"],
     )
 
     def __init__(self) -> None:

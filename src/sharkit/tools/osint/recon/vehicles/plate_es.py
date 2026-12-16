@@ -53,6 +53,8 @@ class PlateEsTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#2ECC71",
+        examples=["sharkit run plate_es --plate 1234BCD"],
+        tags=["vehicle", "license-plate", "spain", "matricula"],
     )
 
     def __init__(self) -> None:

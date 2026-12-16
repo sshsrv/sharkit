@@ -87,6 +87,8 @@ class IpGeolocateTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#FF6B35",
+        examples=["sharkit run ip_geolocate --ip 1.1.1.1"],
+        tags=["geoip", "location", "coordinates", "ip"],
     )
 
     def __init__(self) -> None:

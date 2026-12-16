@@ -118,6 +118,11 @@ class UsernameCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#4A7AFF",
+        examples=[
+            "sharkit run username_check --username alice",
+            "sharkit run username_check --username alice --limit example",
+        ],
+        tags=["username", "social", "profiles", "osint"],
     )
 
     def __init__(self) -> None:

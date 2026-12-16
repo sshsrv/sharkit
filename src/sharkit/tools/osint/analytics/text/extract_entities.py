@@ -198,6 +198,8 @@ class ExtractEntitiesTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#3498DB",
+        examples=["sharkit run extract_entities --text \"Contact alice@example.com at 1.1.1.1\""],
+        tags=["entities", "extract", "ioc", "parse"],
     )
 
     def __init__(self) -> None:

@@ -59,6 +59,8 @@ class IpPtrTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#2980B9",
+        examples=["sharkit run ip_ptr --ip 1.1.1.1"],
+        tags=["ptr", "reverse-dns", "dns", "ip"],
     )
 
     def __init__(self) -> None:

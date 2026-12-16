@@ -29,6 +29,8 @@ class IOCCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E67E22",
+        examples=["sharkit run ioc_check --value https://example.com"],
+        tags=["ioc", "threat-intel", "indicator", "malware"],
     )
 
     def __init__(self) -> None:

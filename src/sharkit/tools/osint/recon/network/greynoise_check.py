@@ -29,6 +29,8 @@ class GreyNoiseCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#8E44AD",
+        examples=["sharkit run greynoise_check --ip 1.1.1.1"],
+        tags=["greynoise", "scanner", "noise", "threat-intel"],
     )
 
     def __init__(self) -> None:

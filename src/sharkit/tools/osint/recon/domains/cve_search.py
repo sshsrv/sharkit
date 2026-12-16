@@ -97,6 +97,11 @@ class CVESearchTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#C0392B",
+        examples=[
+            "sharkit run cve_search --query CVE-2024-3094",
+            "sharkit run cve_search --query openssl --limit 5",
+        ],
+        tags=["vulnerability", "nvd", "cve", "exploit"],
     )
 
     def __init__(self) -> None:
@@ -156,7 +161,14 @@ class CVESearchTool(Tool):
         vulnerabilities = data.get("vulnerabilities", [])
 
         if not vulnerabilities:
-            return Result(success=True, data={"result": f"No CVEs found. Total results: {total}"})
+            return Result(
+                success=True,
+                data={
+                    "result": f"No CVEs found. Total results: {total}",
+                    "items": [],
+                    "count": 0,
+                },
+            )
 
         # Enrichment (EPSS / KEV / GHSA) is per-CVE: only for a direct CVE id,
         # never for keyword searches (that would fan out into many requests).
@@ -164,6 +176,7 @@ class CVESearchTool(Tool):
         enrich_client = HttpClient() if enrich else None
 
         lines: list[str] = [f"Found {total} CVE(s) (showing {len(vulnerabilities)}):"]
+        items: list[dict[str, Any]] = []
 
         for vuln in vulnerabilities:
             cve = vuln.get("cve", {})
@@ -212,9 +225,9 @@ class CVESearchTool(Tool):
                         lines.append(enrichment)
             lines.append(f"Description: {description[:300]}")
 
+            cwe_list: list[str] = []
             weaknesses = cve.get("weaknesses", [])
             if weaknesses:
-                cwe_list = []
                 for weakness in weaknesses:
                     for desc in weakness.get("description", []):
                         val = desc.get("value", "")
@@ -223,6 +236,7 @@ class CVESearchTool(Tool):
                 if cwe_list:
                     lines.append(f"CWE: {', '.join(cwe_list[:5])}")
 
+            unique_products: list[str] = []
             configurations = cve.get("configurations", [])
             if configurations:
                 products = []
@@ -238,8 +252,28 @@ class CVESearchTool(Tool):
                 if unique_products:
                     lines.append(f"Affected: {', '.join(unique_products[:5])}")
 
+            items.append(
+                {
+                    "id": cve_id,
+                    "severity": severity,
+                    "cvss_score": cvss_score,
+                    "published": published,
+                    "last_modified": last_modified,
+                    "description": description,
+                    "cwes": cwe_list,
+                    "affected_products": unique_products,
+                }
+            )
+
         if enrich_client is not None:
             enrich_client.close()
 
         result_text = "\n".join(lines)
-        return Result(success=True, data={"result": result_text})
+        return Result(
+            success=True,
+            data={
+                "result": result_text,
+                "items": items,
+                "count": len(items),
+            },
+        )

@@ -22,6 +22,8 @@ class EmailReputationTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=["sharkit run email_reputation --email user@example.com"],
+        tags=["email", "reputation", "risk", "abuse"],
     )
 
     def __init__(self) -> None:

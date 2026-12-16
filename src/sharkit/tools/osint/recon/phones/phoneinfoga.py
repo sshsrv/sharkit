@@ -32,6 +32,8 @@ class PhoneInfogaTool(Tool):
             ),
             release_bin="phoneinfoga",
         ),
+        examples=["sharkit run phoneinfoga --number +34123456789 --scan basic"],
+        tags=["phone", "osint", "carrier", "lookup"],
     )
 
     def __init__(self) -> None:

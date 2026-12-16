@@ -44,6 +44,8 @@ class TextEntropyTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run text_entropy --text hello world"],
+        tags=["entropy", "randomness", "text", "analysis"],
     )
 
     def __init__(self) -> None:

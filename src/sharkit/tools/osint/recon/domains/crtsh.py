@@ -81,6 +81,11 @@ class CrtshTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=[
+            "sharkit run crtsh --domain example.com",
+            "sharkit run crtsh --domain example.com --source crtsh",
+        ],
+        tags=["certificate", "ct", "subdomains", "ssl"],
     )
 
     def __init__(self) -> None:

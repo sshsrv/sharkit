@@ -59,6 +59,8 @@ class ImeiCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#8E44AD",
+        examples=["sharkit run imei_check --imei 490154203237518"],
+        tags=["imei", "device", "phone", "tac"],
     )
 
     def __init__(self) -> None:

@@ -275,6 +275,7 @@ def test_find_tools_empty_query_lists_catalog() -> None:
     names = mcp_server.tool_paths_by_name(registry)
     payload = mcp_server.find_tools_payload(registry, names, {"limit": 99})
     assert payload["data"]["count"] == 2
+    assert payload["data"]["tools"][0]["tags"] == []
 
 
 def test_tool_help_returns_full_option_docs() -> None:
@@ -295,6 +296,50 @@ def test_tool_help_unknown_tool_is_contained() -> None:
     payload = mcp_server.tool_help_payload(registry, {}, {"tool": "nope"})
     assert payload["success"] is False
     assert "find_tools" in payload["error"]
+
+
+def test_policy_filters_denied_and_dangerous_tools() -> None:
+    from sharkit.config.policy import ToolPolicy
+
+    class DangerousTool(Tool):
+        metadata = ToolMetadata(
+            name="danger",
+            description="Dangerous tool",
+            category="testing",
+            author="test",
+            version="0.0.1",
+            safety="dangerous",
+        )
+
+        def get_options(self) -> dict[str, OptionDefinition]:
+            return {}
+
+        def execute(self, context: ExecutionContext) -> Result:
+            return Result(success=True, data={"result": "boom"})
+
+    registry = _registry(
+        (EchoMcpTool, "recon/echo"),
+        (BoomMcpTool, "recon/boom"),
+        (DangerousTool, "recon/danger"),
+    )
+    policy = ToolPolicy(denied=frozenset({"echo"}), max_safety="moderate")
+    # Mirror build_server's filtering so we can assert the visible surface.
+    names = mcp_server.tool_paths_by_name(registry)
+    tools = mcp_server.map_tool_names(registry)
+    visible = {
+        n: p
+        for n, p in names.items()
+        if policy.allows(tools[n].metadata.safety, n, p, tools[n].metadata.name)
+    }
+
+    payload = mcp_server.find_tools_payload(registry, visible, {"query": ""})
+    found = {item["name"] for item in payload["data"]["tools"]}
+    assert "echo" not in found        # denied by name
+    assert "danger" not in found      # blocked by max_safety
+    assert "boom" in found
+
+    hidden = mcp_server.tool_help_payload(registry, visible, {"tool": "echo"})
+    assert hidden["success"] is False
 
 
 def test_build_server_lists_tools() -> None:

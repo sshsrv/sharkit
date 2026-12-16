@@ -78,6 +78,11 @@ class PhoneIntlTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=[
+            "sharkit run phone_intl --number +34612345678",
+            "sharkit run phone_intl --number +14155552671",
+        ],
+        tags=["phone", "international", "msisdn", "carrier"],
     )
 
     def __init__(self) -> None:

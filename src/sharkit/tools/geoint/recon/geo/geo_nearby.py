@@ -108,6 +108,8 @@ class GeoNearbyTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run geo_nearby --lat 40.4168 --lon -3.7038 --radius 500"],
+        tags=["nearby", "places", "radius", "poi"],
     )
 
     def __init__(self) -> None:

@@ -105,6 +105,11 @@ class DniCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=[
+            "sharkit run dni_check --document example",
+            "sharkit run dni_check --document example --type example",
+        ],
+        tags=["dni", "spain", "identity", "document"],
     )
 
     def __init__(self) -> None:

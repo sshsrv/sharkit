@@ -78,6 +78,8 @@ class IsbnCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#2980B9",
+        examples=["sharkit run isbn_check --isbn 978-0-13-468599-1"],
+        tags=["isbn", "book", "publication", "lookup"],
     )
 
     def __init__(self) -> None:

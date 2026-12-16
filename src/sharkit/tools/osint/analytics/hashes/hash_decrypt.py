@@ -32,6 +32,10 @@ class HashDecryptTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=[
+            "sharkit run hash_decrypt --hash 5f4dcc3b5aa765d61d8327deb882cf99 --type example",
+        ],
+        tags=["hash", "crack", "decrypt", "password"],
     )
 
     def __init__(self) -> None:

@@ -24,6 +24,8 @@ class MylnikovTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run mylnikov --bssid 00:11:22:33:44:55"],
+        tags=["wifi", "bssid", "geolocation", "wireless"],
     )
 
     def __init__(self) -> None:

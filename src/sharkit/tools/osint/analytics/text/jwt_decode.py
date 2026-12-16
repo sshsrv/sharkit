@@ -41,6 +41,8 @@ class JWTDecodeTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run jwt_decode --token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.sig"],
+        tags=["jwt", "token", "decode", "claims"],
     )
 
     def __init__(self) -> None:

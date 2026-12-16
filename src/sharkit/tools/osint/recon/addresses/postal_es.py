@@ -23,6 +23,8 @@ class PostalEsTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E67E22",
+        examples=["sharkit run postal_es --postal-code 28001"],
+        tags=["postal", "spain", "address", "zipcode"],
     )
 
     def __init__(self) -> None:

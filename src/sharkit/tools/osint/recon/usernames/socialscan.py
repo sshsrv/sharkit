@@ -21,6 +21,8 @@ class SocialScanTool(Tool):
         safety="safe",
         color="#E74C3C",
         install=ToolInstallSpec(git_url=None, pip_args=["socialscan"]),
+        examples=["sharkit run socialscan --query example"],
+        tags=["username", "email", "availability", "social"],
     )
 
     def __init__(self) -> None:

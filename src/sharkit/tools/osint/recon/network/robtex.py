@@ -23,6 +23,8 @@ class RobtexTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E74C3C",
+        examples=["sharkit run robtex --ip 1.1.1.1"],
+        tags=["dns", "passive-dns", "routing", "ip"],
     )
 
     def __init__(self) -> None:

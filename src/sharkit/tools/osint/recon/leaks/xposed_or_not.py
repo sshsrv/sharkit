@@ -24,6 +24,8 @@ class XposedOrNotTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run xposed_or_not --email user@example.com"],
+        tags=["breach", "email", "leak", "pwned"],
     )
 
     def __init__(self) -> None:

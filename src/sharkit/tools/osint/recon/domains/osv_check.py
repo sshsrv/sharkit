@@ -38,6 +38,11 @@ class OSVCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#C0392B",
+        examples=[
+            "sharkit run osv_check --target requests --ecosystem PyPI --version 2.31.0",
+            "sharkit run osv_check --target CVE-2024-3094",
+        ],
+        tags=["vulnerability", "dependency", "cve", "audit"],
     )
 
     def __init__(self) -> None:
@@ -109,9 +114,11 @@ class OSVCheckTool(Tool):
         lines = [
             f"OSV advisories for {target}: {len(vulns)} (showing {min(limit, len(vulns))})"
         ]
+        items: list[dict[str, Any]] = []
         for vuln in vulns[:limit]:
             advisory_id = vuln.get("id", "?")
-            aliases = ", ".join(str(a) for a in (vuln.get("aliases") or [])[:4])
+            aliases_list = [str(a) for a in (vuln.get("aliases") or [])]
+            aliases = ", ".join(aliases_list[:4])
             summary = (vuln.get("summary") or "").strip().replace("\n", " ")
             severity = (vuln.get("database_specific") or {}).get("severity") or ""
             if not severity and vuln.get("severity"):
@@ -130,8 +137,21 @@ class OSVCheckTool(Tool):
                                 ranges.append(f"{key}={value}")
             if ranges:
                 lines.append(f"  ranges: {', '.join(dict.fromkeys(ranges))[:200]}")
+            items.append(
+                {
+                    "id": advisory_id,
+                    "severity": severity,
+                    "summary": summary,
+                    "aliases": aliases_list,
+                    "ranges": list(dict.fromkeys(ranges)),
+                }
+            )
 
         return Result(
             success=True,
-            data={"result": "\n".join(lines), "count": len(vulns)},
+            data={
+                "result": "\n".join(lines),
+                "count": len(vulns),
+                "items": items,
+            },
         )

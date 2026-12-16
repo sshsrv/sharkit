@@ -23,6 +23,8 @@ class AhmiaSearchTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#34495E",
+        examples=["sharkit run ahmia_search --query example"],
+        tags=["darkweb", "onion", "tor", "search"],
     )
 
     def __init__(self) -> None:

@@ -24,6 +24,8 @@ class VerifactTool(Tool):
             git_url=None,
             pip_args=["git+https://github.com/AravindB98/verifact"],
         ),
+        examples=["sharkit run verifact --query example"],
+        tags=["fact-check", "verification", "claims", "url"],
     )
 
     def __init__(self) -> None:

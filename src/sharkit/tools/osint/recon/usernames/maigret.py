@@ -24,7 +24,10 @@ class MaigretTool(Tool):
         install=ToolInstallSpec(
             git_url="https://github.com/soxoj/maigret.git",
             pip_args=["maigret"],
+            ref="353a766a0889814b2cc9399d89553a78c511f90b",
         ),
+        examples=["sharkit run maigret --username alice"],
+        tags=["username", "social", "profiles", "accounts"],
     )
 
     def __init__(self) -> None:

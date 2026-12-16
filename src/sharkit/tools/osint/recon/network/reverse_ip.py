@@ -28,6 +28,8 @@ class ReverseIPTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run reverse_ip --ip 1.1.1.1"],
+        tags=["reverse-ip", "domains", "dns", "hosting"],
     )
 
     def __init__(self) -> None:

@@ -69,6 +69,8 @@ class MacLookupTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#34495E",
+        examples=["sharkit run mac_lookup --mac 00:11:22:33:44:55"],
+        tags=["mac", "vendor", "oui", "network"],
     )
 
     def __init__(self) -> None:

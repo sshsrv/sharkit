@@ -24,6 +24,8 @@ class MempoolTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#F7931A",
+        examples=["sharkit run mempool --address 1.1.1.1"],
+        tags=["bitcoin", "crypto", "blockchain", "address"],
     )
 
     def __init__(self) -> None:

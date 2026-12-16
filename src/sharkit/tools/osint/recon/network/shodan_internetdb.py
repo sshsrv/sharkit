@@ -23,6 +23,8 @@ class ShodanInternetDBTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#FF6B35",
+        examples=["sharkit run shodan_internetdb --ip 1.1.1.1"],
+        tags=["shodan", "ports", "exposure", "internetdb"],
     )
 
     def __init__(self) -> None:

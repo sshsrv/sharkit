@@ -21,6 +21,11 @@ class TruthCheckTool(Tool):
         safety="moderate",
         color="#E74C3C",
         install=ToolInstallSpec(git_url=None, pip_args=["truthcheck"]),
+        examples=[
+            "sharkit run truthcheck --query example",
+            "sharkit run truthcheck --query example --mode url",
+        ],
+        tags=["fact-check", "verification", "claims", "truth"],
     )
 
     def __init__(self) -> None:

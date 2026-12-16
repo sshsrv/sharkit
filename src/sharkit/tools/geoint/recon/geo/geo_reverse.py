@@ -51,6 +51,8 @@ class GeoReverseTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run geo_reverse --lat 40.4168 --lon -3.7038"],
+        tags=["reverse-geocode", "coordinates", "address", "location"],
     )
 
     def __init__(self) -> None:

@@ -178,6 +178,8 @@ class EmailValidateTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run email_validate --email user@example.com"],
+        tags=["email", "validation", "syntax", "deliverability"],
     )
 
     def __init__(self) -> None:

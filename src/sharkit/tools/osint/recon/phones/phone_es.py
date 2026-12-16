@@ -136,6 +136,11 @@ class PhoneEsTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#1ABC9C",
+        examples=[
+            "sharkit run phone_es --number +34123456789",
+            "sharkit run phone_es --number +34123456789 --type example",
+        ],
+        tags=["phone", "spain", "mobile", "landline"],
     )
 
     def __init__(self) -> None:

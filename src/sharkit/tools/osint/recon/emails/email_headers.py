@@ -166,6 +166,8 @@ class EmailHeadersTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run email_headers --file /tmp/headers.eml"],
+        tags=["email", "headers", "spf", "dkim"],
     )
 
     def __init__(self) -> None:
@@ -303,6 +305,24 @@ class EmailHeadersTool(Tool):
             "added by receiving servers; heuristics are not proof."
         )
 
+        auth_results = {
+            "spf": str(data["spf"]),
+            "dkim": str(data["dkim"]),
+            "dmarc": str(data["dmarc"]),
+        }
+        items: list[dict[str, object]] = []
+        for index, hop in enumerate(hops, 1):
+            items.append(
+                {
+                    "index": index,
+                    "ip": str(hop.get("ip", "")),
+                    "from": str(hop.get("from", "")),
+                    "to": str(hop.get("by", "")),
+                    "date": str(hop.get("date", "")),
+                    "auth_results": auth_results,
+                }
+            )
+
         return Result(
             success=True,
             data={
@@ -315,5 +335,7 @@ class EmailHeadersTool(Tool):
                 "originating_ips": originating,
                 "hops": len(hops),
                 "flags": flags,
+                "items": items,
+                "count": len(items),
             },
         )

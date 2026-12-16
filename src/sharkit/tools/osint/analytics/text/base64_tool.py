@@ -22,6 +22,11 @@ class Base64Tool(Tool):
         version="0.1.0",
         safety="safe",
         color="#F39C12",
+        examples=[
+            "sharkit run base64_tool --text \"hello world\"",
+            "sharkit run base64_tool --text aGVsbG8= --mode decode",
+        ],
+        tags=["base64", "encode", "decode", "encoding"],
     )
 
     def __init__(self) -> None:

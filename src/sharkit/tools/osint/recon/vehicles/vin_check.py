@@ -166,6 +166,8 @@ class VinCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#16A085",
+        examples=["sharkit run vin_check --vin 1HGCM82633A004352"],
+        tags=["vin", "vehicle", "chassis", "decode"],
     )
 
     def __init__(self) -> None:

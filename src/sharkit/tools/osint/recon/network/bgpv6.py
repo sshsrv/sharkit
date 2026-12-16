@@ -35,6 +35,8 @@ class BGPv6Tool(Tool):
         version="0.1.0",
         safety="safe",
         color="#2ECC71",
+        examples=["sharkit run bgpv6 --ip 1.1.1.1"],
+        tags=["bgp", "asn", "prefix", "routing"],
     )
 
     def __init__(self) -> None:

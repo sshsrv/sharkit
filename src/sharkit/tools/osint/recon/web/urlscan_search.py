@@ -45,6 +45,8 @@ class UrlscanSearchTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#7F8C8D",
+        examples=["sharkit run urlscan_search --query example"],
+        tags=["urlscan", "web", "scan", "reputation"],
     )
 
     def __init__(self) -> None:

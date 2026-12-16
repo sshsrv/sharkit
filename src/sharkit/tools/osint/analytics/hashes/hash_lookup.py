@@ -20,6 +20,11 @@ class HashLookupTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#FF4444",
+        examples=[
+            "sharkit run hash_lookup --text hello world",
+            "sharkit run hash_lookup --text hello world --algorithm md5",
+        ],
+        tags=["hash", "lookup", "identify", "checksum"],
     )
 
     def __init__(self) -> None:

@@ -22,6 +22,8 @@ class SSLCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#2ECC71",
+        examples=["sharkit run ssl_check --host 1.1.1.1"],
+        tags=["tls", "certificate", "ssl", "https"],
     )
 
     def __init__(self) -> None:

@@ -24,6 +24,8 @@ class RobotsCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#3498DB",
+        examples=["sharkit run robots_check --url https://example.com"],
+        tags=["robots", "web", "crawl", "paths"],
     )
 
     def __init__(self) -> None:

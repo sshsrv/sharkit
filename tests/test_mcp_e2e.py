@@ -101,7 +101,25 @@ async def _scenario() -> None:
         assert result.is_error is True
         assert "Unknown tool" in result.content[0].text
 
-        # 8. Value outside a declared choices set -> validation error.
+        # 8. MCP resources expose docs/recipes.
+        resources = await session.list_resources()
+        uris = {str(r.uri) for r in resources.resources}
+        assert "sharkit://categories" in uris
+        assert "sharkit://recipes/domain" in uris
+
+        templates = await session.list_resource_templates()
+        t_uris = {tmpl.uri_template for tmpl in templates.resource_templates}
+        assert "sharkit://tools/{name}" in t_uris
+
+        cat = await session.read_resource("sharkit://categories")
+        cat_text = cat.contents[0].text
+        assert "sharkit tool categories" in cat_text
+        assert "ip_info" in cat_text
+
+        recipe = await session.read_resource("sharkit://recipes/dependencies")
+        assert "osv_check" in recipe.contents[0].text
+
+        # 9. Value outside a declared choices set -> validation error.
         result = await session.call_tool(
             "base64_tool", {"text": "x", "mode": "warp"}
         )

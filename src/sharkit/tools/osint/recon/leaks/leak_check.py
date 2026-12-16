@@ -24,6 +24,8 @@ class LeakCheckTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#E67E22",
+        examples=["sharkit run leak_check --query example"],
+        tags=["breach", "pwned", "password", "database"],
     )
 
     def __init__(self) -> None:

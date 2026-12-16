@@ -79,6 +79,75 @@ def _query_whois(host: str, query: str, port: int = 43) -> str:
         sock.close()
 
 
+def _extract_whois_fields(response: str) -> dict[str, object]:
+    """Best-effort parse of common WHOIS fields into stable keys."""
+    registrar = ""
+    created = ""
+    expires = ""
+    nameservers: list[str] = []
+    statuses: list[str] = []
+
+    for raw_line in response.splitlines():
+        line = raw_line.strip()
+        if not line or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.strip().lower()
+        value = value.strip()
+        if not value:
+            continue
+
+        if key in {
+            "registrar",
+            "registrar name",
+            "sponsoring registrar",
+            "organisation",
+            "organization",
+        } and not registrar:
+            registrar = value
+        elif key in {
+            "creation date",
+            "created date",
+            "created",
+            "created on",
+            "registration time",
+            "registered on",
+            "domain registered",
+        } and not created:
+            created = value
+        elif key in {
+            "registry expiry date",
+            "registrar registration expiration date",
+            "expiry date",
+            "expiration date",
+            "expiration time",
+            "paid-till",
+            "expire",
+            "expires on",
+            "renewal date",
+        } and not expires:
+            expires = value
+        elif key in {"name server", "name servers", "nserver", "nameserver"}:
+            ns = value.lower().rstrip(".")
+            # Some formats pack extra info after whitespace.
+            ns = ns.split()[0] if ns.split() else ns
+            if ns and ns not in nameservers:
+                nameservers.append(ns)
+        elif key in {"domain status", "status"}:
+            # status often has URL after space.
+            status = value.split()[0] if value.split() else value
+            if status and status not in statuses:
+                statuses.append(status)
+
+    return {
+        "registrar": registrar,
+        "created": created,
+        "expires": expires,
+        "nameservers": nameservers,
+        "status": statuses,
+    }
+
+
 class WhoisLookupTool(Tool):
     metadata = ToolMetadata(
         name="whois_lookup",
@@ -88,6 +157,8 @@ class WhoisLookupTool(Tool):
         version="0.1.0",
         safety="safe",
         color="#9B59B6",
+        examples=["sharkit run whois_lookup --query example"],
+        tags=["whois", "domain", "registration", "owner"],
     )
 
     def __init__(self) -> None:
@@ -128,7 +199,11 @@ class WhoisLookupTool(Tool):
         if not response.strip():
             return Result(
                 success=True,
-                data={"result": f"No WHOIS data found for '{query}'."},
+                data={
+                    "result": f"No WHOIS data found for '{query}'.",
+                    "items": [],
+                    "count": 0,
+                },
             )
 
         lines: list[str] = [
@@ -138,4 +213,15 @@ class WhoisLookupTool(Tool):
             response.strip(),
         ]
 
-        return Result(success=True, data={"result": "\n".join(lines)})
+        item = _extract_whois_fields(response)
+        item["query"] = query
+        item["server"] = server
+
+        return Result(
+            success=True,
+            data={
+                "result": "\n".join(lines),
+                "items": [item],
+                "count": 1,
+            },
+        )
