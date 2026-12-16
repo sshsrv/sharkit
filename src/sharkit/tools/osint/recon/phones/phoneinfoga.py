@@ -85,8 +85,11 @@ class PhoneInfogaTool(Tool):
 
         scan = context.options.get("scan") or "basic"
         args = ["scan", "-n", number]
-        if scan == "all":
-            args.extend(["-s", "all"])
+        if scan == "basic":
+            # PhoneInfoga 2.x removed `-s`; all scanners run by default and
+            # `-D` disables the ones that need network keys/services.
+            for scanner in ("numverify", "googlesearch", "ovh", "googlecse"):
+                args.extend(["-D", scanner])
 
         return run_external_tool(
             name=name,

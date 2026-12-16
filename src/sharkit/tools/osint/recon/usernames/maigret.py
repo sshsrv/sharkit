@@ -115,9 +115,11 @@ class MaigretTool(Tool):
             args.extend(["--timeout", str(timeout)])
         output = context.options.get("output")
         if output:
-            args.extend(["--output", str(output)])
+            # Renamed upstream: --folderoutput is the current spelling.
+            args.extend(["--folderoutput", str(output)])
         if parse_bool(context.options.get("json")):
-            args.append("--json")
+            # --json takes a report type in current Maigret releases.
+            args.extend(["--json", "simple"])
         if parse_bool(context.options.get("csv")):
             args.append("--csv")
         site = context.options.get("site")

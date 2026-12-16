@@ -49,12 +49,11 @@ class SherlockTool(Tool):
                 required=False,
                 default=None,
             ),
-            "json": OptionDefinition(
-                name="json",
-                description="Export results as JSON",
+            "sites_json": OptionDefinition(
+                name="sites_json",
+                description="Load sites data from a JSON file or URL (upstream --json)",
                 required=False,
-                default="false",
-                type="bool",
+                default=None,
             ),
             "csv": OptionDefinition(
                 name="csv",
@@ -117,8 +116,11 @@ class SherlockTool(Tool):
         output = context.options.get("output")
         if output:
             args.extend(["--output", str(output)])
-        if parse_bool(context.options.get("json")):
-            args.append("--json")
+        sites_json = context.options.get("sites_json")
+        if sites_json:
+            # Upstream v0.16.x uses --json to *load* site data (file/URL), not
+            # to export results. Passing a bare flag is an argument error.
+            args.extend(["--json", str(sites_json)])
         if parse_bool(context.options.get("csv")):
             args.append("--csv")
         site = context.options.get("site")
