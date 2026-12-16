@@ -167,7 +167,9 @@ sharkit run tool_install --action install --name maigret
 Notes from running them end to end:
 
 - Install recipes are curated per project: `theHarvester` is installed from its checkout because PyPI serves an empty stub, and `phoneinfoga` is fetched as a prebuilt GitHub release because PyPI serves a squatted package and the real tool is written in Go. Both `update` actions know how to refresh those two.
-- `scweet` cannot scrape X without an `--auth_token` cookie from the operator's own account (the `auth_token` option); every other tool here runs keyless.
+- `scweet` cannot scrape X without an `--auth_token` cookie from the operator's own account (the `auth_token` option); every other tool here runs keyless. Use `--action user-info`, `search-users`, `followers`, `following` or `profile-tweets` for user pivots instead of the default `search`.
+- To pivot a handle: `mailaccess --username <handle>` investigates it directly, and `mailaccess --mode find-email --name "Jane Doe" --domain example.com` infers one **unverified** email from the offline company-pattern index (no API key). `maigret --enrich=true` fetches secondary endpoints for extra identifiers.
+- `socid-extractor` also parses local files with `--file` and authenticated pages with `--cookies` / `--cookie-jar`; it returns normalized fields such as `email` and cross-platform handles.
 - `social-analyzer` checks 900+ sites and prints its JSON only at the end, so give it a few minutes; `blackbird` and `holehe` finish in seconds.
 - Some upstream services rate-limit aggressively (`socialscan`, `theHarvester` sources). A rate-limit message from the external tool is not a sharkit failure.
 #

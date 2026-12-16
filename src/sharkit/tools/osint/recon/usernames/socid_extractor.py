@@ -25,7 +25,10 @@ class SocidExtractorTool(Tool):
             git_url="https://github.com/soxoj/socid-extractor.git",
             pip_args=["socid-extractor"],
         ),
-        examples=["sharkit run socid-extractor --url https://example.com"],
+        examples=[
+            "sharkit run socid-extractor --url https://example.com",
+            "sharkit run socid-extractor --file page.html --json=true",
+        ],
         tags=["socid-extractor", "usernames"],
     )
 
@@ -33,10 +36,27 @@ class SocidExtractorTool(Tool):
         self._options = {
             "url": OptionDefinition(
                 name="url",
-                description=(
-                    "Profile or post URL to parse"
-                ),
-                required=True,
+                description="Profile or post URL to parse",
+                required=False,
+                default=None,
+            ),
+            "file": OptionDefinition(
+                name="file",
+                description="Local HTML/JSON file to parse instead of a URL",
+                required=False,
+                default=None,
+            ),
+            "cookies": OptionDefinition(
+                name="cookies",
+                description="Plaintext cookies for authenticated requests (a=b; c=d)",
+                required=False,
+                default=None,
+            ),
+            "cookie_jar": OptionDefinition(
+                name="cookie_jar",
+                description="Path to a cookie jar file for authenticated requests",
+                required=False,
+                default=None,
             ),
             "json": OptionDefinition(
                 name="json",
@@ -76,10 +96,25 @@ class SocidExtractorTool(Tool):
             )
 
         url = context.options.get("url") or ""
-        if not url:
-            return Result(success=False, error="Option 'url' is required.")
+        file = context.options.get("file") or ""
+        if url and file:
+            return Result(
+                success=False,
+                error="Provide either --url or --file, not both.",
+            )
+        if not url and not file:
+            return Result(
+                success=False,
+                error="Option 'url' or 'file' is required.",
+            )
 
-        args = ["--url", url]
+        args = ["--url", url] if url else ["--file", file]
+        cookies = context.options.get("cookies")
+        if cookies:
+            args.extend(["--cookies", str(cookies)])
+        cookie_jar = context.options.get("cookie_jar")
+        if cookie_jar:
+            args.extend(["--cookie-jar", str(cookie_jar)])
         if parse_bool(context.options.get("json")):
             args.append("--json")
 

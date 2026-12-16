@@ -75,6 +75,19 @@ class MaigretTool(Tool):
                 required=False,
                 default=None,
             ),
+            "enrich": OptionDefinition(
+                name="enrich",
+                description="Fetch secondary API/JSON endpoints for more identifiers",
+                required=False,
+                default="false",
+                type="bool",
+            ),
+            "tags": OptionDefinition(
+                name="tags",
+                description="Only check sites matching these tags (comma-separated)",
+                required=False,
+                default=None,
+            ),
         }
 
     def get_metadata(self) -> ToolMetadata:
@@ -129,6 +142,11 @@ class MaigretTool(Tool):
         top_sites = context.options.get("top_sites")
         if top_sites:
             args.extend(["--top-sites", str(top_sites)])
+        if parse_bool(context.options.get("enrich")):
+            args.append("--enrich")
+        tags = context.options.get("tags")
+        if tags:
+            args.extend(["--tags", str(tags)])
 
         return run_external_tool(
             name=name,

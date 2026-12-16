@@ -8,7 +8,19 @@ from sharkit.tools.base import (
     Tool,
     ToolInstallSpec,
     ToolMetadata,
+    parse_bool,
 )
+
+# Subcommands whose positional argument is one or more @handles.
+_USER_SUBCOMMANDS = {"user-info", "followers", "following", "profile-tweets"}
+# Subcommands that accept --limit (all except user-info).
+_LIMIT_SUBCOMMANDS = {
+    "search",
+    "search-users",
+    "followers",
+    "following",
+    "profile-tweets",
+}
 
 
 class ScweetTool(Tool):
@@ -23,16 +35,33 @@ class ScweetTool(Tool):
         install=ToolInstallSpec(git_url=None, pip_args=["Scweet"]),
         examples=[
             "sharkit run scweet --query example",
-            "sharkit run scweet --query example --limit example",
+            "sharkit run scweet --action user-info --query alice",
         ],
         tags=["twitter", "x", "scrape", "social"],
     )
 
     def __init__(self) -> None:
         self._options: dict[str, OptionDefinition] = {
+            "action": OptionDefinition(
+                name="action",
+                description="Scweet subcommand to run",
+                required=False,
+                default="search",
+                choices=[
+                    "search",
+                    "search-users",
+                    "user-info",
+                    "followers",
+                    "following",
+                    "profile-tweets",
+                ],
+            ),
             "query": OptionDefinition(
                 name="query",
-                description="Search query for Twitter/X",
+                description=(
+                    "Search query, or target handle(s) for user subcommands "
+                    "(comma-separated)"
+                ),
                 required=True,
             ),
             "limit": OptionDefinition(
@@ -43,11 +72,16 @@ class ScweetTool(Tool):
             ),
             "auth_token": OptionDefinition(
                 name="auth_token",
-                description=(
-                    "X auth_token cookie (required by Scweet)"
-                ),
+                description="X auth_token cookie (required by Scweet)",
                 required=False,
                 default=None,
+            ),
+            "pretty": OptionDefinition(
+                name="pretty",
+                description="Print indented JSON on stdout",
+                required=False,
+                default="false",
+                type="bool",
             ),
         }
 
@@ -65,10 +99,11 @@ class ScweetTool(Tool):
                 error=missing_tool_error(name),
             )
 
-        query = context.options.get("query") or ""
+        query = (context.options.get("query") or "").strip()
         if not query:
             return Result(success=False, error="Option 'query' is required.")
 
+        action = context.options.get("action") or "search"
         limit = context.options.get("limit") or "100"
 
         install_dir = manager.install_path(name)
@@ -81,7 +116,16 @@ class ScweetTool(Tool):
         auth_token = context.options.get("auth_token")
         if auth_token:
             cmd.extend(["--auth-token", auth_token])
-        cmd.extend(["search", query, "--limit", limit])
+
+        if action in _USER_SUBCOMMANDS:
+            users = [user.strip() for user in query.split(",") if user.strip()]
+            cmd.extend([action, *users])
+        else:
+            cmd.extend([action, query])
+        if action in _LIMIT_SUBCOMMANDS:
+            cmd.extend(["--limit", limit])
+        if parse_bool(context.options.get("pretty")):
+            cmd.append("--pretty")
 
         return run_external_tool(
             name=name,
