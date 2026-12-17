@@ -168,6 +168,16 @@ sharkit run hackernews_lookup --username pg             # karma and submissions
 - `roblox_lookup` uses the official public web APIs (no cookie or login), returning username history, friend/follower counts, groups and avatar. `steam_lookup` parses the public Steam community XML by vanity URL or SteamID64.
 - `bluesky_lookup` uses the public AT Protocol AppView, and `telegram_profile` reads the public Open Graph metadata from `t.me` (no login required).
 - `keybase_lookup` is the strongest correlation pivot: a public Keybase profile lists verified handles for GitHub, Twitter/X, Reddit, Hacker News and websites, plus public Bitcoin addresses and the oldest PGP fingerprint. `github_lookup`, `mastodon_lookup` (any instance, `user@host`) and `hackernews_lookup` fill in platform-specific details. GitHub's unauthenticated API allows 60 requests/hour.
+
+### Unified profiles and correlation
+Two tools build on those pivots without changing any existing tool output. `profile_report` runs a set of lookups in parallel and merges their public results into a single report with a consolidated identifier list. `profile_correlate` runs them for two handles and lists shared identifiers with a weighted score; a match is an investigative lead to verify with a second source, not proof that the accounts belong to the same person.
+
+```bash
+sharkit run profile_report --identifier alice                 # six social pivots
+sharkit run profile_report --identifier alice --preset all    # + gaming and username sweep
+sharkit run profile_correlate --left alice --right alice_alt  # shared identifiers
+```
+
 #
 ### External tools installed on demand
 Heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `status` / `update` / `verify` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell. Pinned specs record a ref/SHA-256 and can be verified locally.
