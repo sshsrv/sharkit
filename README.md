@@ -148,20 +148,26 @@ sharkit run sanction_check --name "Vladimir Putin"  # OFAC SDN + UN consolidated
 `osv_check` queries OSV.dev for advisories affecting a package/version or a CVE/GHSA/OSV id (keyless, useful when auditing dependencies). Existing tools picked up new keyless sources too: `cve_search` adds EPSS exploitation probability, CISA's KEV catalogue and GitHub Advisories for CVE ids; `email_security` adds MTA-STS, TLS-RPT and BIMI; `dns_lookup --propagation` compares four DoH resolvers and reports consensus plus DNSSEC AD flags; `bgpv6` reports RPKI origin validation; `ip_info` / `ip_geolocate` fall back to ipwho.is over HTTPS when the primary source fails; `crtsh` falls back to Cert Spotter.
 #
 ### Gaming and social profiles
-Six more keyless tools for pivoting a handle or ID into a public profile. They are bundled (no install on demand) and use only public endpoints.
+Eleven more keyless tools for pivoting a handle or ID into a public profile. They are bundled (no install on demand) and use only public endpoints.
 
 ```bash
 sharkit run discord_snowflake --id 155149108183695360   # decode a Discord ID offline
 sharkit run discord_lookup --id 155149108183695360      # public Discord profile by ID
+sharkit run discord_invite --code discord-api           # invite code -> public server
 sharkit run roblox_lookup --username Builderman         # profile, names, friends, groups
 sharkit run steam_lookup --account valvesoftware        # public Steam XML profile
 sharkit run bluesky_lookup --actor bsky.app             # public Bluesky profile
 sharkit run telegram_profile --username telegram        # public t.me Open Graph data
+sharkit run keybase_lookup --username max               # correlate linked accounts + BTC
+sharkit run github_lookup --username octocat            # public GitHub profile
+sharkit run mastodon_lookup --acct Gargron@mastodon.social
+sharkit run hackernews_lookup --username pg             # karma and submissions
 ```
 
-- `discord_snowflake` decodes the 42-bit timestamp locally and never makes a request. `discord_lookup` resolves an ID through a public lookup endpoint with a Lanyard fallback; it cannot search by username — Discord has no public user directory, and sharkit will not use self-bot tokens or breach data to fake one.
+- `discord_snowflake` decodes the 42-bit timestamp locally and never makes a request. `discord_lookup` resolves an ID through a public lookup endpoint with a Lanyard fallback; `discord_invite` resolves an invite code (or full URL) to a server's public name, member counts, channel, icon and features. Discord has no public username directory, and sharkit will not use self-bot tokens or breach data to fake one.
 - `roblox_lookup` uses the official public web APIs (no cookie or login), returning username history, friend/follower counts, groups and avatar. `steam_lookup` parses the public Steam community XML by vanity URL or SteamID64.
 - `bluesky_lookup` uses the public AT Protocol AppView, and `telegram_profile` reads the public Open Graph metadata from `t.me` (no login required).
+- `keybase_lookup` is the strongest correlation pivot: a public Keybase profile lists verified handles for GitHub, Twitter/X, Reddit, Hacker News and websites, plus public Bitcoin addresses and the oldest PGP fingerprint. `github_lookup`, `mastodon_lookup` (any instance, `user@host`) and `hackernews_lookup` fill in platform-specific details. GitHub's unauthenticated API allows 60 requests/hour.
 #
 ### External tools installed on demand
 Heavyweight third-party tools live outside the wheel. `tool_install --action install --name <tool>` fetches each one into `~/.local/share/sharkit/tools/<name>/` (its own repo copy and virtual environment, or a prebuilt release binary), and `list` / `status` / `update` / `verify` / `uninstall` maintain them. Nothing outside that closed catalog can be installed, so the tool can never turn into arbitrary shell. Pinned specs record a ref/SHA-256 and can be verified locally.
