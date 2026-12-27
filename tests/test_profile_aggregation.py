@@ -344,18 +344,17 @@ def stub_aggregators(
     monkeypatch: pytest.MonkeyPatch,
     outputs: dict[str, str],
 ) -> None:
-    from sharkit.tools.manager import ToolManager
-
-    # Clean CI environments have no external tools installed; stub the gate.
-    monkeypatch.setattr(ToolManager, "is_installed", lambda self, name: True)
+    # Clean CI environments have no external tools installed; bypass the
+    # install/binary checks by stubbing each aggregator's execute() outright.
     for stem in AGGREGATOR_PIVOTS:
-        assert load_tool(TOOLS_DIR, stem) is not None
-        module = sys.modules[f"sharkit._dynamic.{Path(stem).name}"]
+        loaded = load_tool(TOOLS_DIR, stem)
+        assert loaded is not None
+        tool_class, _ = loaded
 
-        def fake_run_external_tool(
-            *args: Any,
+        def fake_execute(
+            self: Any,
+            context: ExecutionContext,
             _stem: str = stem,
-            **kwargs: Any,
         ) -> Result:
             text = outputs.get(_stem, "")
             return Result(
@@ -368,7 +367,7 @@ def stub_aggregators(
                 },
             )
 
-        monkeypatch.setattr(module, "run_external_tool", fake_run_external_tool)
+        monkeypatch.setattr(tool_class, "execute", fake_execute)
 
 
 def test_profile_report_aggregators_deduped_with_confidence(
@@ -420,18 +419,9 @@ def test_profile_report_prefers_high_confidence_native_source(
     # Native GitHub lookup returns the profile URL (high confidence).
     stub_pivots(monkeypatch, identity("alice", "alice"))
     # Aggregator also returns the same GitHub URL (medium confidence).
-    assert load_tool(TOOLS_DIR, "osint/recon/usernames/sherlock") is not None
-    sherlock_mod = sys.modules["sharkit._dynamic.sherlock"]
-    monkeypatch.setattr(
-        sherlock_mod,
-        "run_external_tool",
-        lambda *args, **kwargs: Result(
-            success=True,
-            data={
-                "result": "[+] GitHub: https://github.com/alice\n",
-                "clean_result": "[+] GitHub: https://github.com/alice\n",
-            },
-        ),
+    stub_aggregators(
+        monkeypatch,
+        {"osint/recon/usernames/sherlock": "[+] GitHub: https://github.com/alice\n"},
     )
     text = body(
         run(
