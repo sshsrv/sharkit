@@ -102,6 +102,13 @@ ignore_missing_imports = true
 module = "mcp.*"
 ignore_missing_imports = true
 
+# Some mcp dependency trees ship PEP 695 stubs that mypy rejects at
+# python_version = 3.11; they are third-party internals we never import.
+[[tool.mypy.overrides]]
+module = ["rpds", "rpds.*", "rpds_py", "rpds_py.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

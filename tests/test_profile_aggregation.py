@@ -344,6 +344,10 @@ def stub_aggregators(
     monkeypatch: pytest.MonkeyPatch,
     outputs: dict[str, str],
 ) -> None:
+    from sharkit.tools.manager import ToolManager
+
+    # Clean CI environments have no external tools installed; stub the gate.
+    monkeypatch.setattr(ToolManager, "is_installed", lambda self, name: True)
     for stem in AGGREGATOR_PIVOTS:
         assert load_tool(TOOLS_DIR, stem) is not None
         module = sys.modules[f"sharkit._dynamic.{Path(stem).name}"]
