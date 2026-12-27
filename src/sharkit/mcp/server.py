@@ -16,6 +16,7 @@ from sharkit import __version__
 from sharkit.config.paths import get_config_dir
 from sharkit.config.policy import ToolPolicy, load_policy
 from sharkit.mcp.resources import RECIPES, resource_document
+from sharkit.tools._aliases import canonicalize_options
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -168,6 +169,7 @@ def normalize_arguments(
     options fall back to their defaults (and required ones are reported as
     missing) instead of a tool receiving ``"None"`` or an empty string.
     """
+    arguments = canonicalize_options(arguments, options_def)
     normalized: dict[str, str] = {}
     for key, value in arguments.items():
         if value is None:

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from sharkit.output.theme import PINK, hex_to_ansi
+from sharkit.tools._output import add_clean_result
 from sharkit.tools.base import Result
 
 _CSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
@@ -194,11 +195,13 @@ def run_external_tool(
         if capture:
             return Result(
                 success=False,
-                data={
-                    "result": "\n".join(captured),
-                    "exit_code": exit_code,
-                    "aborted": True,
-                },
+                data=add_clean_result(
+                    {
+                        "result": "\n".join(captured),
+                        "exit_code": exit_code,
+                        "aborted": True,
+                    }
+                ),
                 error="Run aborted (Ctrl+C).",
             )
         # Streaming path: keep historic REPL behaviour (silent success).
@@ -210,10 +213,12 @@ def run_external_tool(
         return Result(success=True, data={})
 
     if capture:
-        data: dict[str, object] = {
-            "result": "\n".join(captured),
-            "exit_code": exit_code,
-        }
+        data: dict[str, object] = add_clean_result(
+            {
+                "result": "\n".join(captured),
+                "exit_code": exit_code,
+            }
+        )
         if exit_code == 0:
             return Result(success=True, data=data)
         return Result(

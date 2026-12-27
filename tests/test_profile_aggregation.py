@@ -330,3 +330,207 @@ def test_profile_tools_validation() -> None:
     )
     assert not same.success
     assert "different" in str(same.error)
+
+
+AGGREGATOR_PIVOTS = (
+    "osint/recon/usernames/sherlock",
+    "osint/recon/usernames/maigret",
+    "osint/recon/hybrid/blackbird",
+    "osint/recon/usernames/socialscan",
+)
+
+
+def stub_aggregators(
+    monkeypatch: pytest.MonkeyPatch,
+    outputs: dict[str, str],
+) -> None:
+    for stem in AGGREGATOR_PIVOTS:
+        assert load_tool(TOOLS_DIR, stem) is not None
+        module = sys.modules[f"sharkit._dynamic.{Path(stem).name}"]
+
+        def fake_run_external_tool(
+            *args: Any,
+            _stem: str = stem,
+            **kwargs: Any,
+        ) -> Result:
+            text = outputs.get(_stem, "")
+            return Result(
+                success=True,
+                data={
+                    "result": text,
+                    "clean_result": text,
+                    "raw": text,
+                    "output_file": None,
+                },
+            )
+
+        monkeypatch.setattr(module, "run_external_tool", fake_run_external_tool)
+
+
+def test_profile_report_aggregators_deduped_with_confidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    outputs = {
+        "osint/recon/usernames/sherlock": (
+            "[*] Checking username alice on:\n"
+            "[+] GitHub: https://github.com/alice\n"
+            "[+] Reddit: https://www.reddit.com/user/alice\n"
+        ),
+        "osint/recon/usernames/maigret": (
+            "[*] Checking username alice on:\n"
+            "[+] GitHub: https://github.com/alice\n"
+            "[+] Mastodon: https://mastodon.social/@alice\n"
+        ),
+        "osint/recon/hybrid/blackbird": (
+            "[+] GitHub: https://github.com/alice\n"
+            "[+] Keybase: https://keybase.io/alice\n"
+        ),
+        "osint/recon/usernames/socialscan": (
+            "username alice is taken on GitHub\n"
+            "url: https://github.com/alice\n"
+        ),
+    }
+    stub_aggregators(monkeypatch, outputs)
+    text = body(
+        run(
+            "osint/recon/usernames/profile_report",
+            identifier="alice",
+            preset="aggregators",
+        )
+    )
+    assert "Preset: aggregators" in text
+    assert "tools: 4 | ok: 4 | unavailable: 0" in text
+    for tool in ("sherlock", "maigret", "blackbird", "socialscan"):
+        assert f"=== {tool} ===" in text
+    assert "https://github.com/alice" in text
+    # Dedupe: the same URL should be shown once in consolidated identifiers.
+    assert text.count("github.com/alice (") == 1
+    # Aggregator confidence is medium.
+    assert "[medium]" in text
+    assert "Source agreement:" in text
+
+
+def test_profile_report_prefers_high_confidence_native_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Native GitHub lookup returns the profile URL (high confidence).
+    stub_pivots(monkeypatch, identity("alice", "alice"))
+    # Aggregator also returns the same GitHub URL (medium confidence).
+    assert load_tool(TOOLS_DIR, "osint/recon/usernames/sherlock") is not None
+    sherlock_mod = sys.modules["sharkit._dynamic.sherlock"]
+    monkeypatch.setattr(
+        sherlock_mod,
+        "run_external_tool",
+        lambda *args, **kwargs: Result(
+            success=True,
+            data={
+                "result": "[+] GitHub: https://github.com/alice\n",
+                "clean_result": "[+] GitHub: https://github.com/alice\n",
+            },
+        ),
+    )
+    text = body(
+        run(
+            "osint/recon/usernames/profile_report",
+            identifier="alice",
+            tools="github_lookup,sherlock",
+        )
+    )
+    # The consolidated URL should be attributed to the native source, not sherlock.
+    assert "github.com/alice (github_lookup) [high]" in text
+    assert "github.com/alice (sherlock)" not in text
+
+
+def test_profile_correlate_ignores_generic_assets_and_quoted_handles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Both sides share only generic telegram logo asset + quoted handle + a real email.
+    left = identity("alice", "leftonly")
+    right = identity("bob", "rightonly")
+    # Inject generic/quoted noise into telegram_profile responses on both sides.
+    left["osint/recon/usernames/telegram_profile"] = {
+        "t.me/alice": response(
+
+                b"<html><head>"
+                b'<meta property="og:title" content="Alice">'
+                b'<meta property="og:description" content="via @quotedperson public bio">'
+                b'<meta property="og:image" content="https://telegram.org/img/t_logo_2x.png">'
+                b"</head></html>"
+
+        )
+    }
+    right["osint/recon/usernames/telegram_profile"] = {
+        "t.me/bob": response(
+
+                b"<html><head>"
+                b'<meta property="og:title" content="Bob">'
+                b'<meta property="og:description" content="via @quotedperson other bio">'
+                b'<meta property="og:image" content="https://telegram.org/img/t_logo_2x.png">'
+                b"</head></html>"
+
+        )
+    }
+    # Give both sides the same real email so there is a legitimate match.
+    left["osint/recon/usernames/github_lookup"] = {
+        "/users/alice": response(
+            {
+                "login": "alice",
+                "id": 1,
+                "name": "Name left",
+                "bio": "bio",
+                "location": "Madrid",
+                "company": "-",
+                "blog": "https://alice.example",
+                "email": "shared-real@example.com",
+                "twitter_username": None,
+                "followers": 1,
+                "following": 2,
+                "public_repos": 3,
+                "public_gists": 0,
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": "2020-01-01T00:00:00Z",
+                "avatar_url": "https://cdn.example/left.png",
+                "html_url": "https://github.com/alice",
+            }
+        )
+    }
+    right["osint/recon/usernames/github_lookup"] = {
+        "/users/bob": response(
+            {
+                "login": "bob",
+                "id": 2,
+                "name": "Name right",
+                "bio": "bio",
+                "location": "Berlin",
+                "company": "-",
+                "blog": "https://bob.example",
+                "email": "shared-real@example.com",
+                "twitter_username": None,
+                "followers": 1,
+                "following": 2,
+                "public_repos": 3,
+                "public_gists": 0,
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": "2020-01-01T00:00:00Z",
+                "avatar_url": "https://cdn.example/right.png",
+                "html_url": "https://github.com/bob",
+            }
+        )
+    }
+
+    stub_pivots(
+        monkeypatch,
+        {stem: {**left.get(stem, {}), **right.get(stem, {})} for stem in PIVOTS},
+    )
+
+    text = body(
+        run("osint/recon/usernames/profile_correlate", left="alice", right="bob")
+    )
+    # Real shared email is kept.
+    assert "shared-real@example.com" in text
+    # Generic telegram asset and quoted handle must NOT be treated as shared.
+    assert "t_logo" not in text.lower()
+    assert "telegram.org/img" not in text.lower()
+    assert "quotedperson" not in text.lower()
+    # Score should reflect only the real match, not the generic noise.
+    assert "Score: 0/100" not in text

@@ -3,11 +3,13 @@ from __future__ import annotations
 import difflib
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TextIO
 
 from sharkit.config.paths import get_config_dir
 from sharkit.output.renderer import Renderer, _term_width, truncate_text
+from sharkit.tools._aliases import canonical_option, canonicalize_options
 from sharkit.tools.base import (
     ExecutionContext,
     OptionDefinition,
@@ -25,7 +27,7 @@ EXIT_INTERRUPTED = 130
 
 # Keys in Result.data that are rendered as the tool's main output (or are
 # implementation details) rather than as extra "key: value" lines.
-_OUTPUT_KEYS = ("result", "output", "exit_code", "aborted")
+_OUTPUT_KEYS = ("result", "output", "clean_result", "findings", "exit_code", "aborted")
 
 _GENERAL_USAGE = """\
 Usage: sharkit run <tool> [options] [--json]
@@ -34,6 +36,7 @@ Run a single tool once and exit, without starting the interactive framework.
 
 Options:
   --json          Emit the result as machine-readable JSON on stdout.
+  --clean         Render the noise-filtered result when the tool provides one.
   -h, --help      Show this help.
 
 Examples:
@@ -383,6 +386,7 @@ def _print_tool_help(tool_class: type[Tool], path: str, stream: TextIO) -> None:
 
     print("\nGlobal flags:", file=stream)
     print("  --json      Machine-readable JSON output", file=stream)
+    print("  --clean     Render the noise-filtered result, when available", file=stream)
     print("  -h, --help  Show this help", file=stream)
     if "json" in options:
         print(
@@ -402,7 +406,7 @@ def _parse_args(
     ``--json`` flag is reserved for machine-readable output and is not passed
     to the tool (use ``--json=<value>`` for a tool's native "json" option).
     """
-    options: dict[str, str] = {}
+    raw: dict[str, str] = {}
     help_requested = False
     i = 0
     while i < len(args):
@@ -416,34 +420,33 @@ def _parse_args(
             i += 1
             continue
         if not arg.startswith("--"):
-            return options, help_requested, f"Unexpected argument: {arg}"
+            return raw, help_requested, f"Unexpected argument: {arg}"
 
         body = arg[2:]
         if "=" in body:
             key, _, value = body.partition("=")
             name = key.replace("-", "_")
-            opt = options_def.get(name)
-            if opt is None:
-                return options, help_requested, f"Unknown option: --{key}"
-            options[name] = value
+            if canonical_option(name, options_def) is None:
+                return raw, help_requested, f"Unknown option: --{key}"
+            raw[name] = value
             i += 1
             continue
 
         name = body.replace("-", "_")
-        opt = options_def.get(name)
-        if opt is None:
-            return options, help_requested, f"Unknown option: --{body}"
-        if opt.type == "bool":
-            options[name] = "true"
+        canonical = canonical_option(name, options_def)
+        if canonical is None or canonical not in options_def:
+            return raw, help_requested, f"Unknown option: --{body}"
+        if options_def[canonical].type == "bool":
+            raw[name] = "true"
             i += 1
             continue
         if i + 1 < len(args) and not args[i + 1].startswith("--"):
-            options[name] = args[i + 1]
+            raw[name] = args[i + 1]
             i += 2
             continue
-        return options, help_requested, f"Option --{body} requires a value."
+        return raw, help_requested, f"Option --{body} requires a value."
 
-    return options, help_requested, None
+    return dict(canonicalize_options(raw, options_def)), help_requested, None
 
 
 def _flag(name: str) -> str:
@@ -464,7 +467,11 @@ def _fail_usage(message: str, json_mode: bool, tool: str | None = None) -> int:
 
 
 def _execute(
-    tool_class: type[Tool], path: str, options: dict[str, str], json_mode: bool
+    tool_class: type[Tool],
+    path: str,
+    options: dict[str, str],
+    json_mode: bool,
+    clean_mode: bool = False,
 ) -> int:
     tool = tool_class()
     metadata = tool.metadata
@@ -499,6 +506,12 @@ def _execute(
         else:
             print(f"error: {exc}", file=sys.stderr)
         return EXIT_FAILURE
+
+    if clean_mode and isinstance(result.data.get("clean_result"), str):
+        # Keep the original payload intact; only the render/JSON view changes.
+        result = replace(
+            result, data={**result.data, "result": result.data["clean_result"]}
+        )
 
     if json_mode:
         _emit_json(
@@ -626,6 +639,8 @@ def _complete_options(args: list[str], tools_dir: Path) -> int:
 def run(args: list[str], tools_dir: Path | None = None) -> int:
     """Entry point for ``sharkit run``. Returns the process exit code."""
     json_mode = "--json" in args
+    clean_mode = "--clean" in args
+    args = [arg for arg in args if arg != "--clean"]
     tools_dir = tools_dir or default_tools_dir()
 
     if args and args[0] in ("-h", "--help"):
@@ -694,4 +709,4 @@ def run(args: list[str], tools_dir: Path | None = None) -> int:
         if name not in options and opt.default is not None:
             options[name] = opt.default
 
-    return _execute(tool_class, path, options, json_mode)
+    return _execute(tool_class, path, options, json_mode, clean_mode)

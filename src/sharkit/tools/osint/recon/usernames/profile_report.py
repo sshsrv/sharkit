@@ -12,6 +12,7 @@ from sharkit.tools.base import (
 from sharkit.tools.osint.recon.usernames._profile import (
     PRESETS,
     collect_signals,
+    dedupe_signals,
     run_pivots,
 )
 
@@ -86,17 +87,35 @@ class ProfileReportTool(Tool):
                 lines.append(f"unavailable: {run.error}")
             lines.append("")
 
-        signals: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
-        for signal in collect_signals(runs):
-            signals[signal.kind][signal.value].add(signal.source)
-        if signals:
+        all_signals = collect_signals(runs)
+        deduped = dedupe_signals(all_signals)
+
+        # Source agreement: count distinct sources per (kind, value) from raw signals.
+        agreement: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for signal in all_signals:
+            agreement[(signal.kind, signal.value)].add(signal.source)
+
+        if deduped:
             lines.append("--- Consolidated identifiers ---")
-            for kind in sorted(signals):
-                entries = sorted(signals[kind].items())
+            by_kind: dict[str, list[tuple[str, str, str, int]]] = defaultdict(list)
+            for signal in deduped:
+                sources = agreement[(signal.kind, signal.value)]
+                by_kind[signal.kind].append(
+                    (signal.value, signal.source, signal.confidence, len(sources))
+                )
+            for kind in sorted(by_kind):
+                entries = sorted(by_kind[kind], key=lambda item: item[0])
                 rendered = [
-                    f"{value} ({', '.join(sorted(sources))})" for value, sources in entries
+                    f"{value} ({source}) [{confidence}]"
+                    for value, source, confidence, _count in entries[:8]
                 ]
-                lines.append(f"  {kind}: {'; '.join(rendered[:8])}")
+                lines.append(f"  {kind}: {'; '.join(rendered)}")
+            lines.append("")
+            lines.append("Source agreement:")
+            for kind in sorted(by_kind):
+                entries = sorted(by_kind[kind], key=lambda item: item[0])
+                parts = [f"{value}={count}" for value, _s, _c, count in entries[:8]]
+                lines.append(f"  {kind}: {', '.join(parts)}")
             lines.append("")
 
         if failed:
@@ -104,4 +123,20 @@ class ProfileReportTool(Tool):
         lines.append(
             "Sources are public and unauthenticated; a failed lookup is not a negative result."
         )
-        return Result(success=True, data={"result": "\n".join(lines)})
+        return Result(
+            success=True,
+            data={
+                "result": "\n".join(lines),
+                "signals": [
+                    {
+                        "kind": s.kind,
+                        "value": s.value,
+                        "source": s.source,
+                        "confidence": s.confidence,
+                    }
+                    for s in deduped
+                ],
+                "sources_ok": [run.name for run in ok],
+                "sources_failed": [run.name for run in failed],
+            },
+        )

@@ -174,9 +174,37 @@ Two tools build on those pivots without changing any existing tool output. `prof
 
 ```bash
 sharkit run profile_report --identifier alice                 # six social pivots
-sharkit run profile_report --identifier alice --preset all    # + gaming and username sweep
+sharkit run profile_report --identifier alice --preset all    # + gaming, username sweep and aggregators
+sharkit run profile_report --identifier alice --preset aggregators
 sharkit run profile_correlate --left alice --right alice_alt  # shared identifiers
 ```
+
+- `profile_report` now folds `sherlock`, `maigret`, `blackbird` and `socialscan` into the `aggregators` preset (also part of `all`), deduplicates findings and labels each identifier with source confidence (`high` for native API pivots, `medium` for external sweeps). A single sweep no longer means "zero results" just because `username_check` has a soft-404 problem.
+- `profile_correlate` discounts `medium`-confidence matches, drops generic platform art (logo images, default avatars) and quoted handles, and keeps the caveat that any match is a lead, not proof of identity.
+
+### Pivots added after the real-world `sshtmp` drill
+
+```bash
+sharkit run github_commit_emails --username sshtmp --domain sshtmp.eu
+sharkit run org_link_analyzer --username sshtmp --org sshsrv
+sharkit run domain_profile --domain sshtmp.eu
+sharkit run well_known_enum --domain sshtmp.eu
+sharkit run web_fetch --url https://guns.lol/tm --format meta
+sharkit run breach_sweep --query github@sshtmp.eu
+```
+
+- `github_commit_emails` pulls publicly committed author/committer addresses, README emails and `security.txt` contacts (noreply addresses excluded).
+- `org_link_analyzer` separates a person from an organization/repository/PyPI package and labels each link as declared, published or weak inference — never as identity proof.
+- `domain_profile` merges DNS, WHOIS, CRT, TLS, headers, Wayback, urlscan, `.well-known` and commit-email pivots into one compact report; a missing source is reported as unavailable, not as a negative result.
+- `well_known_enum` validates `security.txt`, OpenID, JWKS, DID, WebFinger, `robots.txt` and `sitemap.xml` by content, so a site's HTML 404 page cannot be mistaken for a real file.
+- `web_fetch` extracts metadata, links and mailto addresses without BeautifulSoup and reports JavaScript/PoW challenges instead of dumping the challenge HTML.
+- `breach_sweep` combines breach lookups with a k-anonymity password-range check and explicitly distinguishes `breached`, `clean` and `unavailable/inconclusive` — a broken source never becomes "no breaches found".
+
+### Cleaner output and consistent options
+
+- External wrappers keep the historical raw text in `data.result` and add `data.clean_result` (banners, update notices, donation pleas and Python tracebacks removed) plus `findings`. CLI: `sharkit run blackbird ... --clean` renders the filtered view; `--json`/MCP expose both fields.
+- `--domain`, `--host`, `--query`, `--username` and `--target` now resolve to the option the selected tool actually declares (CLI and MCP). An explicit option always wins; ambiguous or unknown flags still error.
+- Keyless APIs share a file-backed rate-limit coordinator (`~/.config/sharkit/rate_limits.json`) with cooldowns after 429/403, so parallel pivots do not hammer GitHub, HIBP or website endpoints.
 
 #
 ### External tools installed on demand
